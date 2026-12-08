@@ -89,7 +89,6 @@ test('Joi validation middleware returns structured 400 error', async () => {
 test('Localization normalizes Persian and English preferences', () => {
   assert.equal(normalizeLanguage('fa-IR'), 'fa');
   assert.equal(normalizeLanguage('en-US'), 'en');
-  assert.equal(t('fa', 'skip_photo'), '⏭️ ادامه بدون عکس');
   assert.equal(t('unknown', 'profile'), '👤 My Profile');
   assert.equal(translateBotText('fa', 'Main Menu'), 'منوی اصلی');
   assert.ok(translateBotText('fa', 'Main Menu').includes('منوی اصلی'));
@@ -110,6 +109,7 @@ test('Localization normalizes Persian and English preferences', () => {
     city: 'Tehran',
     photos: [],
   });
+  profile.photos = [{ fileId: 'forbidden-profile-photo', isPrimary: true }];
   assert.equal(profile.validateSync(), undefined);
   assert.deepEqual(profile.photos, []);
 });

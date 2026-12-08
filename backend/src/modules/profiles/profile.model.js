@@ -86,6 +86,7 @@ const profileSchema = new mongoose.Schema(
     photos: {
       type: [profilePhotoSchema],
       default: [],
+      set: () => [],
     },
     isVisible: {
       type: Boolean,
@@ -112,5 +113,15 @@ profileSchema.index({ isVisible: 1, gender: 1, age: 1, city: 1 });
 profileSchema.index({ isVisible: 1, boostedUntil: -1, updatedAt: -1 });
 profileSchema.index({ boostedUntil: -1, updatedAt: -1 });
 profileSchema.index({ interests: 1 });
+
+profileSchema.pre('validate', function enforceNoProfilePhotos(next) {
+  this.photos = [];
+  next();
+});
+
+profileSchema.pre('findOneAndUpdate', function enforceNoProfilePhotos(next) {
+  this.setUpdate({ ...this.getUpdate(), $set: { ...(this.getUpdate().$set || {}), photos: [] } });
+  next();
+});
 
 module.exports = mongoose.model('Profile', profileSchema);

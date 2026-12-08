@@ -10,7 +10,6 @@ const {
   mainMenuKeyboard,
 } = require('../keyboards/mainMenu.keyboard');
 const { escapeHtml, safeAnswerCb, safeSendPhotoOrText } = require('../utils/safeReply');
-const { t } = require('../../i18n/translations');
 
 async function showOwnProfile(ctx) {
   const { user, profile } = await profilesService.getOwnProfile(ctx.state.dbUser._id);
@@ -30,10 +29,7 @@ async function showOwnProfile(ctx) {
     `🎯 Interests: ${escapeHtml((profile.interests || []).join(', ') || 'None')}`;
 
   const keyboard = Markup.inlineKeyboard([
-    [
-      Markup.button.callback('✏️ Edit Name', 'prof:edit:name'),
-      Markup.button.callback('📸 Change Photo', 'prof:edit:photo'),
-    ],
+    [Markup.button.callback('✏️ Edit Name', 'prof:edit:name')],
     [
       Markup.button.callback('📝 Edit Bio', 'prof:edit:bio'),
       Markup.button.callback('📍 Change City', 'prof:edit:city'),
@@ -49,7 +45,6 @@ async function showOwnProfile(ctx) {
         'prof:toggle_pause'
       ),
     ],
-    [Markup.button.callback('🗑️ Remove Photo', 'prof:remove_photo')],
     [Markup.button.callback('🗑️ Delete Account', 'prof:delete_confirm')],
     [Markup.button.callback('🏠 Main Menu', 'menu:home')],
   ]);
@@ -64,13 +59,12 @@ function registerProfileHandlers(bot) {
     return showOwnProfile(ctx);
   });
 
-  bot.action(/^prof:edit:(name|photo|bio|city|interests)$/, async (ctx) => {
+  bot.action(/^prof:edit:(name|bio|city|interests)$/, async (ctx) => {
     await safeAnswerCb(ctx);
     const field = ctx.match[1];
     ctx.session.awaitingInput = `prof:${field}`;
     const prompts = {
       name: '✏️ Send your new <b>display name</b>:',
-      photo: '📸 Send your new <b>profile photo</b>:',
       bio: '📝 Send your new <b>biography</b> (10–500 characters):',
       city: '📍 Send your new <b>city</b>:',
       interests: '🎯 Send your updated <b>interests</b> separated by commas:',
@@ -126,20 +120,6 @@ function registerProfileHandlers(bot) {
         ? '⏸️ Your profile visibility is now paused.'
         : '▶️ Your profile is visible again!'
     );
-    return showOwnProfile(ctx);
-  });
-
-  bot.action('prof:remove_photo', async (ctx) => {
-    await safeAnswerCb(ctx);
-    const { profile } = await profilesService.getOwnProfile(ctx.state.dbUser._id);
-    await profilesService.upsertProfile(ctx.state.dbUser._id, {
-      displayName: profile.displayName,
-      gender: profile.gender,
-      age: profile.age,
-      city: profile.city,
-      photos: [],
-    });
-    await ctx.reply(t(ctx, 'photo_removed'));
     return showOwnProfile(ctx);
   });
 

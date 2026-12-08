@@ -6,7 +6,7 @@ DatingBot is a Telegram-based dating and social connection platform with a Next.
 Implemented Features
 --------------------
 - Telegram registration wizard with adult consent and age verification.
-- Optional profile photo during registration, profile editing, photo removal, and profile visibility controls.
+- Profile registration and editing without profile photos; profile-photo controls are intentionally disabled.
 - Persian and English bot localization with persisted language preferences.
 - Matching, discovery, mutual matches, special introduction requests, and random chat.
 - Private conversations, media/attachment relay, blocking, reporting, and moderation controls.

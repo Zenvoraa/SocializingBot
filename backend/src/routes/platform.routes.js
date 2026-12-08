@@ -151,16 +151,6 @@ router.put(
       country: Joi.string().max(80).allow('').default(''),
       bio: Joi.string().max(500).allow('').default(''),
       interests: Joi.array().items(Joi.string().trim().max(40)).max(15).default([]),
-      photos: Joi.array()
-        .items(
-          Joi.object({
-            fileId: Joi.string().required(),
-            url: Joi.string().allow(null, '').optional(),
-            isPrimary: Joi.boolean().optional(),
-          })
-        )
-        .max(6)
-        .optional(),
       isVisible: Joi.boolean().optional(),
     })
   ),

@@ -27,7 +27,7 @@ PulseMatch is designed as a **Modular Monolith** built on Node.js + Express.js +
 
 3. **Domain Modules (`src/modules/`)**
    - `users`: Telegram accounts, admin accounts, platform settings.
-   - `profiles`: Adult-verified profiles, preferences, photos, visibility, boosts.
+   - `profiles`: Adult-verified profiles, preferences, visibility, boosts; profile photos are disabled.
    - `matching`: Match records and profile interaction history.
    - `random-chat`: Redis-queued matchmaking + persistent session records.
    - `messaging`: Private conversations and relayed messages.

@@ -61,13 +61,6 @@ async function promptNextRegistrationStep(ctx) {
     ctx.session.awaitingInput = 'reg:city';
     return ctx.reply(t(ctx, 'city'), { parse_mode: 'HTML' });
   }
-  if (!draft.photoStepHandled) {
-    ctx.session.awaitingInput = 'reg:photo';
-    return ctx.reply(t(ctx, 'photo_optional'), {
-      parse_mode: 'HTML',
-      ...Markup.inlineKeyboard([[Markup.button.callback(t(ctx, 'skip_photo'), 'reg:skip_photo')]]),
-    });
-  }
   if (!draft.bio) {
     ctx.session.awaitingInput = 'reg:bio';
     return ctx.reply(t(ctx, 'bio'), { parse_mode: 'HTML' });
@@ -119,15 +112,6 @@ function registerRegistrationHandlers(bot) {
     await ctx.reply(t(ctx, 'language_changed'), { parse_mode: 'HTML' });
     if (!updated.isEligibleForDating()) return promptNextRegistrationStep(ctx);
     return showMainMenu(ctx);
-  });
-
-  bot.action('reg:skip_photo', async (ctx) => {
-    await safeAnswerCb(ctx);
-    ctx.session.regDraft = ctx.session.regDraft || {};
-    ctx.session.regDraft.photoStepHandled = true;
-    ctx.session.regDraft.photos = [];
-    ctx.session.awaitingInput = null;
-    return promptNextRegistrationStep(ctx);
   });
 
   bot.action('reg:privacy_info', async (ctx) => {
@@ -217,20 +201,6 @@ async function handleRegistrationTextOrMedia(ctx) {
     return true;
   }
 
-  if (step === 'reg:photo') {
-    const photos = ctx.message?.photo;
-    if (!Array.isArray(photos) || photos.length === 0) {
-      await ctx.reply('❌ Please send an image or use the Continue without photo button.');
-      return true;
-    }
-    const largest = photos[photos.length - 1];
-    ctx.session.regDraft.photos = [{ fileId: largest.file_id, isPrimary: true }];
-    ctx.session.regDraft.photoStepHandled = true;
-    ctx.session.awaitingInput = null;
-    await promptNextRegistrationStep(ctx);
-    return true;
-  }
-
   if (step === 'reg:bio') {
     if (text.length < 10 || text.length > 500) {
       await ctx.reply('❌ Biography must be between 10 and 500 characters.');
@@ -278,7 +248,7 @@ async function handleRegistrationTextOrMedia(ctx) {
       city: draft.city,
       bio: draft.bio,
       interests: draft.interests,
-      photos: draft.photos || [],
+      photos: [],
     });
 
     const refreshed = await usersService.registerOrFetchTelegramUser({ telegramId: ctx.from.id });

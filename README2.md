@@ -8,7 +8,7 @@ Nexora is a modular, production-oriented Telegram dating and social connection p
 
 - **Telegram Bot Interface (`backend/src/bot/`)**:
   - Registration wizard with Terms/Privacy consent and 18+ adult eligibility verification gate.
-  - Profile management (photos, bio, city, interests, matching preferences, 24h boost, pause visibility, account deletion).
+  - Profile management (bio, city, interests, matching preferences, 24h boost, pause visibility, account deletion) without profile photos.
   - Profile discovery & weighted smart matchmaking (`Like`, `Skip`, `Special Intro`, mutual match alerts).
   - Redis-backed Random Chat queue with post-connection coin billing (zero charge on failed/empty match), anonymous text/photo/voice/sticker relay, and connection conversion.
   - Private messaging (text, image, voice, media) with read receipts, typing indicators, block & report controls.

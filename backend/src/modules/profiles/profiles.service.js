@@ -33,7 +33,7 @@ function calculateCompletionPercentage(profile) {
   if (profile.city) score += 15;
   if (profile.bio && profile.bio.trim().length >= 10) score += 10;
   if (Array.isArray(profile.interests) && profile.interests.length > 0) score += 10;
-  if (Array.isArray(profile.photos) && profile.photos.length > 0) score += 10;
+  // Profile photos are intentionally disabled.
   return Math.min(100, score);
 }
 
@@ -51,7 +51,7 @@ function sanitizePublicProfile(profile, user) {
     country: showCity ? profile.country : null,
     bio: profile.bio,
     interests: profile.interests,
-    photos: profile.photos,
+    photos: [],
     isVip: Boolean(user?.isVip),
     isOnline: hideOnline ? null : Boolean(user?.isOnline),
     lastActiveAt: hideOnline ? null : user?.lastActiveAt,
@@ -82,12 +82,7 @@ async function upsertProfile(userId, payload) {
     userId,
   };
 
-  if (Array.isArray(merged.photos) && merged.photos.length > 6) {
-    throw new ValidationError('Maximum of 6 profile photos allowed');
-  }
-  if (Array.isArray(merged.photos) && merged.photos.length > 0 && !merged.photos.some((p) => p.isPrimary)) {
-    merged.photos[0].isPrimary = true;
-  }
+  merged.photos = [];
 
   merged.completionPercentage = calculateCompletionPercentage(merged);
 
