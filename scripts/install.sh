@@ -699,7 +699,11 @@ server {
     location / { proxy_pass http://admin:3000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
 }
 EOF
-  docker compose -f docker-compose.prod.yml -f docker-compose.override.yml restart nginx
+  if ! docker compose -f docker-compose.prod.yml -f docker-compose.override.yml restart nginx; then
+    echo "[DatingBot] Nginx restart command failed; retrying with Compose up."
+    docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d nginx ||
+      die "Nginx could not be started after certificate configuration."
+  fi
 fi
 
 cat > /etc/systemd/system/datingbot.service <<EOF
