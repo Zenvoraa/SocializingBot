@@ -409,7 +409,10 @@ TAG=""
 if [[ "$RELEASE_TAG" != latest ]]; then
   TAG="$RELEASE_TAG"
 else
-  TAG=$(curl -fsSL "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" | jq -r '.tag_name // empty' || true)
+  RELEASE_METADATA="$TMP_DIR/latest-release.json"
+  if curl -fsSL "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" -o "$RELEASE_METADATA" 2>/dev/null; then
+    TAG=$(jq -r '.tag_name // empty' "$RELEASE_METADATA" 2>/dev/null || true)
+  fi
 fi
 if [[ -n "$TAG" ]]; then
   ARCHIVE_URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz"
@@ -426,6 +429,9 @@ if [[ -d "$INSTALL_DIR/.git" ]]; then
   git pull --ff-only || warn "Git working copy differs from remote; preserving existing checkout."
 else
   find "$TMP_DIR" -mindepth 1 -maxdepth 1 -exec cp -a {} "$INSTALL_DIR"/ \;
+fi
+if [[ -d "$INSTALL_DIR/scripts" ]]; then
+  find "$INSTALL_DIR/scripts" -maxdepth 1 -type f -name '*.sh' -exec chmod 750 {} +
 fi
 
 touch .env
