@@ -113,8 +113,18 @@ if [[ -z "$TELEGRAM_BOT_TOKEN" || "$TELEGRAM_BOT_TOKEN" == replace_with_* ]]; th
   fi
 fi
 if [[ -z "$MAIN_OWNER_TELEGRAM_ID" ]]; then
-  MAIN_OWNER_TELEGRAM_ID="50382626"
-  warn "MAIN_OWNER_TELEGRAM_ID was not supplied. Using the project's permanent owner ID 50382626."
+  if [[ "$DRY_RUN" == true ]]; then
+    die "MAIN_OWNER_TELEGRAM_ID is required for an installer dry run."
+  fi
+  MAIN_OWNER_TELEGRAM_ID=""
+  if [[ -r /dev/tty ]]; then
+    while [[ -z "$MAIN_OWNER_TELEGRAM_ID" ]]; do
+      read -r -p "Permanent Owner Telegram Chat ID: " MAIN_OWNER_TELEGRAM_ID < /dev/tty || true
+      [[ -n "$MAIN_OWNER_TELEGRAM_ID" ]] || warn "Permanent Owner Telegram Chat ID is required."
+    done
+  else
+    die "MAIN_OWNER_TELEGRAM_ID is required. Set it in environment or /opt/datingbot/datingbot.conf."
+  fi
 fi
 [[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "Invalid TELEGRAM_BOT_TOKEN format."
 [[ "$MAIN_OWNER_TELEGRAM_ID" =~ ^[0-9]{5,20}$ ]] || die "Invalid MAIN_OWNER_TELEGRAM_ID."

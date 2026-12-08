@@ -92,12 +92,12 @@ uploads/                 فایل‌های آپلودی و تصاویر هدیه
 curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 ```
 
-نصب با اجرای bare command دقیقاً یک درخواست امن برای توکن ربات تلگرام دارد. توکن در ترمینال نمایش داده نمی‌شود و در `.env` و `datingbot.conf` با دسترسی `600` ذخیره می‌شود.
+نصب با اجرای bare command فقط دو اطلاعات ضروری را می‌پرسد:
 
-نصب‌کننده بعد از ورود توکن، دیگر سوالی نمی‌پرسد. شناسه مالک اصلی پیش‌فرض `50382626` است و تنظیمات دیگر به‌صورت خودکار تشخیص یا مقدار پیش‌فرض می‌شوند:
+1. توکن ربات تلگرام؛ ورودی مخفی است و در `.env` و `datingbot.conf` با دسترسی `600` ذخیره می‌شود.
+2. شناسه عددی Chat/Owner تلگرام؛ این شناسه مالک اصلی ربات می‌شود.
 
-- شناسه عددی مالک اصلی
-- دامنه پنل فقط در صورت تنظیم `ACCESS_MODE=domain`
+پورت پنل به‌طور خودکار `443` است و می‌تواند قبل یا بعد از نصب با متغیر `PANEL_PORT` تغییر کند. دامنه فقط در صورت تنظیم `ACCESS_MODE=domain` لازم است.
 
 نام ربات و ایمیل ادمین به‌صورت خودکار تشخیص یا مقدار پیش‌فرض می‌شوند. رمز ادمین در صورت نبود تنظیمات به‌صورت امن تولید و در `.env` و `.admin-credentials` با دسترسی `600` ذخیره می‌شود.
 
@@ -275,7 +275,7 @@ Required `.env` values for a fresh install are:
 
 ```text
 TELEGRAM_BOT_TOKEN=123456789:replace_with_real_token
-MAIN_OWNER_TELEGRAM_ID=50382626
+MAIN_OWNER_TELEGRAM_ID=your_numeric_chat_id
 ```
 
 Optional values:
@@ -324,7 +324,7 @@ bash -n /opt/datingbot/scripts/health-check.sh
 Run a safe configuration-only dry run:
 
 ```bash
-sudo env TELEGRAM_BOT_TOKEN='123456789:replace_with_real_token' MAIN_OWNER_TELEGRAM_ID='50382626' bash /opt/datingbot/scripts/install.sh --dry-run
+sudo env TELEGRAM_BOT_TOKEN='123456789:replace_with_real_token' MAIN_OWNER_TELEGRAM_ID='your_numeric_chat_id' bash /opt/datingbot/scripts/install.sh --dry-run
 ```
 
 Test Docker configuration without starting changes:
