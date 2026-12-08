@@ -139,9 +139,9 @@ known_service_name() {
 if [[ "$DOCKER_AVAILABLE" == true ]]; then
   if [[ -z "$(manifest_get compose_project)" ]]; then
     for candidate in nexora-backend nexora-mongodb nexora-redis nexora-admin nexora-nginx nexora-certbot datingbot-backend datingbot-mongodb datingbot-redis datingbot-admin datingbot-nginx datingbot-certbot; do
-      project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$candidate" 2>/dev/null || true)
-      service=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' "$candidate" 2>/dev/null || true)
-      working_dir=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$candidate" 2>/dev/null || true)
+     project=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$candidate" 2>/dev/null || true)
+      service=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.service" }}' "$candidate" 2>/dev/null || true)
+      working_dir=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$candidate" 2>/dev/null || true)
       if [[ -n "$project" ]] && known_service_name "$service" "$candidate" &&
          { [[ -z "$working_dir" ]] || [[ "$working_dir" == "$INSTALL_DIR" ]]; }; then
         PROJECT_NAME=$project
@@ -165,7 +165,7 @@ if [[ "$DOCKER_AVAILABLE" == true ]]; then
       else
         add_unique PRESERVED "Container $name has project label $project but cannot be safely attributed to $INSTALL_DIR."
       fi
-    done < <(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT_NAME" 2>/dev/null || true)
+    done < <(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$PROJECT_NAME" 2>/dev/null || true)
   fi
 
   if [[ "$PROJECT_CONTEXT_VERIFIED" == true && -n "$PROJECT_NAME" ]]; then
@@ -206,9 +206,25 @@ if [[ "$DOCKER_AVAILABLE" == true ]]; then
     [[ -n "$image" ]] && add_unique OWNED_IMAGES "$image"
   done < <(manifest_get docker_images_added | tr '|' '\n')
 
-  for candidate in nexora-backend nexora-mongodb nexora-redis nexora-admin nexora-nginx nexora-certbot datingbot-backend datingbot-mongodb datingbot-redis datingbot-admin datingbot-nginx datingbot-certbot; do
-    if docker inspect "$candidate" >/dev/null 2>&1; then
-      candidate_id=$(docker inspect -f '{{.Id}}' "$candidate" 2>/dev/null || true)
+ for candidate in nexora-backend nexora-mongodb nexora-redis nexora-admin nexora-nginx nexora-certbot datingbot-backend datingbot-mongodb datingbot-redis datingbot-admin datingbot-nginx datingbot-certbot; do
+    if docker inspect --type container "$candidate" >/dev/null 2>&1; then
+      candidate_id=$(docker inspect --type container -f '{{.Id}}' "$candidate" 2>/dev/null || true)
+      if [[ -n "$candidate_id" ]]; then
+        is_owned=false
+
+        for container in "${OWNED_CONTAINERS[@]}"; do
+          if [[ "$container" == "$candidate_id" ]]; then
+            is_owned=true
+            break
+          fi
+        done
+
+        if [[ "$is_owned" == false ]]; then
+          add_unique UNVERIFIED_DOCKER_RESOURCES "container $candidate"
+        fi
+      fi
+    fi
+  done
       if [[ -n "$candidate_id" ]]; then
         is_owned=false
         for container in "${OWNED_CONTAINERS[@]}"; do
