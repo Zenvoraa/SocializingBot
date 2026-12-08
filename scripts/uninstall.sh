@@ -295,6 +295,7 @@ if [[ "$INSTALL_DIR_EXISTS" == false && ! -e /etc/systemd/system/datingbot.servi
       ! -f "$MANIFEST_FILE" ]]; then
   ALREADY_ABSENT+=("No tracked DatingBot installation or resources were found.")
   log "Nothing to uninstall."
+  log "UNINSTALL SUCCESSFUL: no tracked DatingBot installation or resources were present."
   exit 0
 fi
 
@@ -804,14 +805,14 @@ for item in "${FAILED[@]}"; do warn "  NOT REMOVED: $item"; done
 log "Disk space: before ${disk_before}; after ${disk_after}."
 
 if [[ "$verification_remaining" -eq 0 && ${#PRESERVED[@]} -eq 0 ]]; then
-  log "Uninstall complete: no tracked DatingBot resources remain."
+  log "UNINSTALL SUCCESSFUL: all tracked DatingBot files and resources were removed."
   exit 0
 fi
 
 if [[ "$verification_remaining" -eq 0 ]]; then
-  log "DatingBot-owned resources were removed; shared or untracked resources were intentionally preserved."
+  log "UNINSTALL SUCCESSFUL: all verified DatingBot-owned resources were removed; shared or untracked resources were intentionally preserved."
   exit 0
 fi
 
-warn "Uninstall incomplete: project-related resources remain or could not be verified. The ownership manifest has been retained for safe retry."
+warn "UNINSTALL FAILED: project-related files or resources remain or could not be verified. The ownership manifest has been retained for safe retry."
 exit 1
