@@ -95,7 +95,7 @@ curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/script
 نصب با اجرای bare command فقط دو اطلاعات ضروری را می‌پرسد:
 
 1. توکن ربات تلگرام؛ ورودی مخفی است و در `.env` و `datingbot.conf` با دسترسی `600` ذخیره می‌شود.
-2. شناسه عددی Chat/Owner تلگرام؛ این شناسه مالک اصلی ربات می‌شود.
+2. شناسه عددی Chat/Owner تلگرام؛ این شناسه مالک اصلی ربات می‌شود. نام کاربری ربات مانند `datingbot64445_bot` یا `@botname` وارد نشود؛ فقط numeric Chat ID معتبر است.
 
 پورت پنل به‌طور خودکار `443` است و می‌تواند قبل یا بعد از نصب با متغیر `PANEL_PORT` تغییر کند. دامنه فقط در صورت تنظیم `ACCESS_MODE=domain` لازم است.
 

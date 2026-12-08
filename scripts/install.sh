@@ -2,8 +2,10 @@
 set -Eeuo pipefail
 
 DRY_RUN=false
+CHECK_OWNER_ID=""
 for arg in "$@"; do
   if [[ "$arg" == "--dry-run" ]]; then DRY_RUN=true; fi
+  if [[ "$arg" == --check-owner-id=* ]]; then CHECK_OWNER_ID=${arg#*=}; fi
 done
 
 GITHUB_REPOSITORY="Zenvoraa/SocializingBot"
@@ -30,6 +32,21 @@ ADMIN_SEED_EMAIL="admin@example.com"
 log() { printf '\033[1;32m[DatingBot]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[DatingBot Warning]\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m[DatingBot Error]\033[0m %s\n' "$*" >&2; exit 1; }
+
+is_valid_owner_chat_id() {
+  local owner_id=$1
+  [[ "$owner_id" =~ ^[0-9]{5,20}$ ]]
+}
+
+if [[ -n "$CHECK_OWNER_ID" ]]; then
+  if is_valid_owner_chat_id "$CHECK_OWNER_ID"; then
+    printf 'Owner Chat ID valid: %s\n' "$CHECK_OWNER_ID"
+  else
+    printf 'Owner Chat ID invalid: enter numeric Telegram Chat ID, not username\n' >&2
+    exit 2
+  fi
+  exit 0
+fi
 
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   die "Run this installer with sudo or as root."
@@ -118,16 +135,25 @@ if [[ -z "$MAIN_OWNER_TELEGRAM_ID" ]]; then
   fi
   MAIN_OWNER_TELEGRAM_ID=""
   if [[ -r /dev/tty ]]; then
-    while [[ -z "$MAIN_OWNER_TELEGRAM_ID" ]]; do
-      read -r -p "Permanent Owner Telegram Chat ID: " MAIN_OWNER_TELEGRAM_ID < /dev/tty || true
-      [[ -n "$MAIN_OWNER_TELEGRAM_ID" ]] || warn "Permanent Owner Telegram Chat ID is required."
+    while true; do
+      read -r -p "Permanent Owner Telegram Chat ID (numeric, not username): " MAIN_OWNER_TELEGRAM_ID < /dev/tty || true
+      MAIN_OWNER_TELEGRAM_ID=$(printf '%s' "$MAIN_OWNER_TELEGRAM_ID" | tr -d '[:space:]')
+      if is_valid_owner_chat_id "$MAIN_OWNER_TELEGRAM_ID"; then
+        break
+      fi
+      if [[ "$MAIN_OWNER_TELEGRAM_ID" == @* || "$MAIN_OWNER_TELEGRAM_ID" == *bot* || "$MAIN_OWNER_TELEGRAM_ID" == *[a-zA-Z]* ]]; then
+        warn "Enter a numeric Telegram Chat ID, not a bot username such as @$TELEGRAM_BOT_USERNAME."
+      else
+        warn "Owner Chat ID must contain only 5 to 20 digits."
+      fi
+      MAIN_OWNER_TELEGRAM_ID=""
     done
   else
     die "MAIN_OWNER_TELEGRAM_ID is required. Set it in environment or /opt/datingbot/datingbot.conf."
   fi
 fi
 [[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "Invalid TELEGRAM_BOT_TOKEN format."
-[[ "$MAIN_OWNER_TELEGRAM_ID" =~ ^[0-9]{5,20}$ ]] || die "Invalid MAIN_OWNER_TELEGRAM_ID."
+is_valid_owner_chat_id "$MAIN_OWNER_TELEGRAM_ID" || die "Invalid MAIN_OWNER_TELEGRAM_ID: enter a numeric Telegram Chat ID, not a username."
 [[ "$ADMIN_SEED_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "Invalid ADMIN_SEED_EMAIL."
 
 if [[ -z "$ADMIN_SEED_PASSWORD" || "$ADMIN_SEED_PASSWORD" == replace_with_* ]]; then
