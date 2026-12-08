@@ -55,6 +55,8 @@ services:
     build:
       context: ./admin
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_NAME: ${APP_NAME:-Nexora}
     container_name: nexora-admin
     restart: unless-stopped
     env_file:
