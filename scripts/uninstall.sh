@@ -23,6 +23,15 @@ DOCKER_PACKAGES_REMOVED=false
 log() { printf '[DatingBot Uninstall] %s\n' "$*"; }
 warn() { printf '[DatingBot Uninstall Warning] %s\n' "$*" >&2; }
 
+UNINSTALL_FINAL_STATUS_REPORTED=false
+uninstall_exit_trap() {
+  local exit_code=$?
+  if [[ "$UNINSTALL_FINAL_STATUS_REPORTED" != true && "$exit_code" -ne 0 ]]; then
+    warn "UNINSTALL FAILED: the script stopped before final verification (exit code $exit_code). Review the messages above before retrying."
+  fi
+}
+trap uninstall_exit_trap EXIT
+
 manifest_get() {
   local key=$1
   [[ -f "$MANIFEST_FILE" ]] || return 0
@@ -294,6 +303,7 @@ if [[ "$INSTALL_DIR_EXISTS" == false && ! -e /etc/systemd/system/datingbot.servi
       ${#OWNED_VOLUMES[@]} -eq 0 && ${#OWNED_NETWORKS[@]} -eq 0 &&
       ! -f "$MANIFEST_FILE" ]]; then
   ALREADY_ABSENT+=("No tracked DatingBot installation or resources were found.")
+  UNINSTALL_FINAL_STATUS_REPORTED=true
   log "Nothing to uninstall."
   log "UNINSTALL SUCCESSFUL: no tracked DatingBot installation or resources were present."
   exit 0
@@ -805,14 +815,17 @@ for item in "${FAILED[@]}"; do warn "  NOT REMOVED: $item"; done
 log "Disk space: before ${disk_before}; after ${disk_after}."
 
 if [[ "$verification_remaining" -eq 0 && ${#PRESERVED[@]} -eq 0 ]]; then
+  UNINSTALL_FINAL_STATUS_REPORTED=true
   log "UNINSTALL SUCCESSFUL: all tracked DatingBot files and resources were removed."
   exit 0
 fi
 
 if [[ "$verification_remaining" -eq 0 ]]; then
+  UNINSTALL_FINAL_STATUS_REPORTED=true
   log "UNINSTALL SUCCESSFUL: all verified DatingBot-owned resources were removed; shared or untracked resources were intentionally preserved."
   exit 0
 fi
 
+UNINSTALL_FINAL_STATUS_REPORTED=true
 warn "UNINSTALL FAILED: project-related files or resources remain or could not be verified. The ownership manifest has been retained for safe retry."
 exit 1
