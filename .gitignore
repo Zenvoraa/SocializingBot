@@ -19,6 +19,7 @@ admin/out/
 # Logs
 logs/
 *.log
+datingbot.conf
 npm-debug.log*
 
 # Uploads & runtime artifacts

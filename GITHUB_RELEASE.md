@@ -27,13 +27,13 @@ git push origin v1.0.0
 Raw installer URL after publication:
 
 ```text
-https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/scripts/install.sh
+https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh
 ```
 
 One-line server command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 ```
 
 Do not run GitHub commands that publish the repository or push commits unless explicitly authorized.

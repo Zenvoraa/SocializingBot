@@ -13,10 +13,9 @@ if [ ! -f "${ARCHIVE_PATH}" ]; then
 fi
 
 echo "WARNING: Restoring ${ARCHIVE_PATH} into MongoDB database 'datingbot'."
-read -r -p "Type RESTORE to continue: " CONFIRM
-if [ "${CONFIRM}" != "RESTORE" ]; then
-  echo "Aborted."
-  exit 1
+if [ "${CONFIRM_RESTORE:-}" != "RESTORE" ]; then
+  echo "Set CONFIRM_RESTORE=RESTORE to authorize MongoDB restoration." >&2
+  exit 2
 fi
 
 docker exec -i nexora-mongodb mongorestore --archive --gzip --nsInclude="datingbot.*" --drop < "${ARCHIVE_PATH}"

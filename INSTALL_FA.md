@@ -17,10 +17,10 @@
 پس از انتشار پروژه در GitHub و قرار گرفتن نصب‌کننده روی شاخه اصلی:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 ```
 
-USERNAME و REPOSITORY را با نام واقعی مخزن جایگزین کنید.
+مخزن GitHub ثابت پروژه `Zenvoraa/SocializingBot` است و نیازی به وارد کردن نام مخزن نیست.
 
 نصب‌کننده این موارد را می‌پرسد:
 

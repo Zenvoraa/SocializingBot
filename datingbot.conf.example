@@ -1,0 +1,10 @@
+# DatingBot reusable non-secret installation settings
+GITHUB_REPOSITORY=Zenvoraa/SocializingBot
+RELEASE_TAG=latest
+INSTALL_DIR=/opt/datingbot
+APP_NAME=Nexora
+ACCESS_MODE=ip
+PANEL_PORT=443
+DOMAIN_NAME=
+TELEGRAM_BOT_USERNAME=
+ADMIN_SEED_EMAIL=admin@example.com

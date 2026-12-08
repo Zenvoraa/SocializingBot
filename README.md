@@ -89,22 +89,16 @@ uploads/                 فایل‌های آپلودی و تصاویر هدیه
 پس از انتشار پروژه، سرویس‌ها را روی سرور Ubuntu اجرا کنید:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 ```
 
-قبل از انتشار مخزن، `USERNAME` و `REPOSITORY` را با نام واقعی حساب و مخزن GitHub جایگزین کنید.
+نصب‌کننده فقط در صورت نبود تنظیمات، اطلاعات ضروری زیر را دریافت می‌کند:
 
-نصب‌کننده اطلاعات زیر را درخواست می‌کند:
-
-- مخزن GitHub یا تگ انتشار
-- نام برنامه
 - توکن ربات تلگرام
-- نام کاربری ربات
 - شناسه عددی مالک اصلی
-- ایمیل و رمز اولیه ادمین
-- انتخاب دسترسی با IP یا دامنه
-- دامنه پنل در حالت دامنه‌ای
-- پورت پنل، پیش‌فرض `443`
+- دامنه پنل فقط در صورت انتخاب `ACCESS_MODE=domain`
+
+نام ربات و ایمیل ادمین به‌صورت خودکار تشخیص یا مقدار پیش‌فرض می‌شوند. رمز ادمین در صورت نبود تنظیمات به‌صورت امن تولید و در `.env` و `.admin-credentials` با دسترسی `600` ذخیره می‌شود.
 
 راهنمای کامل نصب و عیب‌یابی: [INSTALL_FA.md](INSTALL_FA.md)
 
@@ -244,6 +238,242 @@ sudo docker compose -f /opt/datingbot/docker-compose.prod.yml -f /opt/datingbot/
 - اگر پورت سفارشی کار نمی‌کند، Firewall و تنظیمات Nginx را بررسی کنید.
 - اگر ربات پاسخ نمی‌دهد، توکن، name bot و اطلاعات مالک را بررسی کنید.
 - اگر دیتابیس متصل نمی‌شود، وضعیت MongoDB و URI تنظیم‌شده را بررسی کنید.
+
+## Ubuntu VPS: Installation, Testing and Updates (English)
+
+The repository for every download and update is fixed to `Zenvoraa/SocializingBot`. The installer does not ask for the GitHub owner or repository name.
+
+### A. Fresh Ubuntu Installation
+
+Clone the repository:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git
+cd /opt
+sudo git clone https://github.com/Zenvoraa/SocializingBot.git datingbot
+cd /opt/datingbot
+```
+
+Create or update the reusable non-secret configuration:
+
+```bash
+sudo cp -n datingbot.conf.example /opt/datingbot/datingbot.conf
+sudo nano /opt/datingbot/datingbot.conf
+```
+
+At minimum, set secrets through environment variables or create `/opt/datingbot/.env` before running the installer:
+
+```bash
+sudo cp -n .env.example /opt/datingbot/.env
+sudo nano /opt/datingbot/.env
+sudo chmod 600 /opt/datingbot/.env
+```
+
+Required `.env` values for a fresh install are:
+
+```text
+TELEGRAM_BOT_TOKEN=123456789:replace_with_real_token
+MAIN_OWNER_TELEGRAM_ID=50382626
+```
+
+Optional values:
+
+```text
+ACCESS_MODE=ip
+PANEL_PORT=443
+DOMAIN_NAME=
+ADMIN_SEED_EMAIL=admin@example.com
+TELEGRAM_BOT_USERNAME=
+```
+
+Run the non-interactive installer:
+
+```bash
+sudo bash /opt/datingbot/scripts/install.sh
+```
+
+The installer installs Docker Compose, starts MongoDB/Redis, builds the backend/admin containers, configures Nginx, creates systemd startup integration, and runs health checks.
+
+Verify the installation:
+
+```bash
+cd /opt/datingbot
+sudo ./scripts/health-check.sh
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps
+sudo systemctl status datingbot.service --no-pager
+curl -f http://127.0.0.1:4000/api/v1/health/live
+```
+
+Open the panel using the address shown by the installer. For IP access, a self-signed HTTPS certificate is normal. For domain access, DNS must point to the server public IP.
+
+### B. Testing the Installer Safely
+
+Run Bash syntax validation:
+
+```bash
+bash -n /opt/datingbot/scripts/install.sh
+bash -n /opt/datingbot/scripts/update.sh
+bash -n /opt/datingbot/scripts/backup.sh
+bash -n /opt/datingbot/scripts/restore.sh
+bash -n /opt/datingbot/scripts/uninstall.sh
+bash -n /opt/datingbot/scripts/health-check.sh
+```
+
+Run a safe configuration-only dry run:
+
+```bash
+sudo env TELEGRAM_BOT_TOKEN='123456789:replace_with_real_token' MAIN_OWNER_TELEGRAM_ID='50382626' bash /opt/datingbot/scripts/install.sh --dry-run
+```
+
+Test Docker configuration without starting changes:
+
+```bash
+cd /opt/datingbot
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml config
+```
+
+Test idempotency by running the installer again:
+
+```bash
+sudo bash /opt/datingbot/scripts/install.sh
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps
+```
+
+Idempotency must keep database volumes, `.env`, and existing panel configuration. It must not delete project data.
+
+Before a real restore test, create a backup:
+
+```bash
+sudo /opt/datingbot/scripts/backup.sh
+```
+
+### C. Updating an Existing Installation
+
+Enter the project directory:
+
+```bash
+cd /opt/datingbot
+```
+
+Download the latest code:
+
+```bash
+sudo git fetch --prune origin
+sudo git pull --ff-only
+```
+
+If this installation was downloaded from a release archive rather than cloned with Git, use the official update script:
+
+```bash
+sudo ./scripts/update.sh
+```
+
+The update script:
+
+- preserves `/opt/datingbot/.env` and `datingbot.conf`
+- preserves Docker volumes and user/database data
+- creates a MongoDB pre-update backup
+- downloads the latest release from `Zenvoraa/SocializingBot`
+- rebuilds or pulls containers
+- runs the multi-admin database migration
+- restarts services
+- performs health verification
+
+After updating:
+
+```bash
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml logs --tail=200 backend
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml logs --tail=200 admin
+sudo ./scripts/health-check.sh
+curl -f http://127.0.0.1:4000/api/v1/health/live
+```
+
+Do not remove the project directory, `.env`, database volumes, or `nexora_backend_uploads` during a normal update.
+
+### D. Rollback
+
+If a Git clone was used and an update fails:
+
+```bash
+cd /opt/datingbot
+sudo git log --oneline -10
+sudo git checkout PREVIOUS_TAG_OR_COMMIT
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d --build
+sudo ./scripts/health-check.sh
+```
+
+For release archive installations, restore the pre-update backup directory shown in the update script output:
+
+```bash
+sudo env CONFIRM_RESTORE=RESTORE ./scripts/restore.sh /opt/datingbot/backups/PRE_UPDATE_DIRECTORY
+```
+
+Restore does not overwrite `.env` unless `RESTORE_ENV=1` is explicitly provided:
+
+```bash
+sudo env CONFIRM_RESTORE=RESTORE RESTORE_ENV=1 ./scripts/restore.sh /opt/datingbot/backups/PRE_UPDATE_DIRECTORY
+```
+
+### E. Management Commands
+
+| Action | Command |
+|---|---|
+| Install | `sudo bash /opt/datingbot/scripts/install.sh` |
+| Update | `cd /opt/datingbot && sudo ./scripts/update.sh` |
+| Restart | `cd /opt/datingbot && sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml restart` |
+| Stop | `sudo systemctl stop datingbot.service` |
+| Start | `sudo systemctl start datingbot.service` |
+| Status | `sudo systemctl status datingbot.service --no-pager` |
+| Container status | `cd /opt/datingbot && sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps` |
+| Logs | `cd /opt/datingbot && sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml logs --tail=200 -f` |
+| Backend logs | `cd /opt/datingbot && sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml logs --tail=200 -f backend` |
+| Backup | `sudo /opt/datingbot/scripts/backup.sh` |
+| Restore | `sudo env CONFIRM_RESTORE=RESTORE ./scripts/restore.sh BACKUP_DIRECTORY` |
+| Uninstall without deleting data | `sudo env CONFIRM_UNINSTALL=yes ./scripts/uninstall.sh` |
+| Uninstall and delete data | `sudo env CONFIRM_UNINSTALL=yes DELETE_DATA=1 CONFIRM_DELETE_DATA='DELETE DATABASE' ./scripts/uninstall.sh` |
+
+### Troubleshooting
+
+Docker containers:
+
+```bash
+cd /opt/datingbot
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml logs --tail=200
+```
+
+Systemd service:
+
+```bash
+sudo systemctl status datingbot.service --no-pager
+sudo journalctl -u datingbot.service --no-pager -n 200
+```
+
+Nginx/container status:
+
+```bash
+sudo docker logs nexora-nginx --tail=200
+sudo docker logs nexora-backend --tail=200
+sudo docker logs nexora-mongodb --tail=200
+sudo docker logs nexora-redis --tail=200
+```
+
+Check ports and firewall:
+
+```bash
+sudo ss -ltnp
+sudo ufw status
+```
+
+Domain SSL troubleshooting:
+
+```bash
+getent ahostsv4 example.com
+sudo docker compose -f /opt/datingbot/docker-compose.prod.yml -f /opt/datingbot/docker-compose.override.yml run --rm --entrypoint certbot certbot certificates
+curl -I http://example.com/.well-known/acme-challenge/test
+```
 
 ## مستندات تکمیلی
 

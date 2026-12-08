@@ -34,9 +34,9 @@ One-Line Ubuntu Installation
 ----------------------------
 After the project is published and the installer is available, run on a clean Ubuntu server:
 
-curl -fsSL https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 
-Replace USERNAME and REPOSITORY only after configuring the actual GitHub repository. The installer asks for the Telegram token, bot username, permanent owner numeric Telegram ID, admin email/password, access mode, domain or IP, and panel port.
+The GitHub repository is fixed to Zenvoraa/SocializingBot. The installer reuses existing settings and asks only for genuinely missing Telegram or owner configuration.
 
 IP-Based Admin Access
 ---------------------
