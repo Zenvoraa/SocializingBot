@@ -201,15 +201,15 @@ TELEGRAM_WEBHOOK_SECRET="${TELEGRAM_WEBHOOK_SECRET_ENV:-}"
 
 if [[ "$DRY_RUN" != true && -r /dev/tty ]]; then
   if [[ -z "$APP_NAME_INPUT" ]]; then
-    read -r -p "Application name [\${APP_NAME:-Nexora}]: " prompted_value </dev/tty || prompted_value=""
-    APP_NAME=\${prompted_value:-\${APP_NAME:-Nexora}}
+    read -r -p "Application name [${APP_NAME:-Nexora}]: " prompted_value </dev/tty || prompted_value=""
+    APP_NAME=${prompted_value:-${APP_NAME:-Nexora}}
   fi
   if [[ -z "$PANEL_PORT_INPUT" ]]; then
-    read -r -p "Panel port [\${PANEL_PORT:-443}]: " prompted_value </dev/tty || prompted_value=""
-    PANEL_PORT=\${prompted_value:-\${PANEL_PORT:-443}}
+    read -r -p "Panel port [${PANEL_PORT:-443}]: " prompted_value </dev/tty || prompted_value=""
+    PANEL_PORT=${prompted_value:-${PANEL_PORT:-443}}
   fi
   if [[ -z "$ACCESS_MODE_INPUT" ]]; then
-    if [[ "\${ACCESS_MODE,,}" == domain ]]; then
+    if [[ "${ACCESS_MODE,,}" == domain ]]; then
       read -r -p "Configure a domain? [Y/n]: " prompted_value </dev/tty || prompted_value=""
       [[ -z "$prompted_value" || "$prompted_value" =~ ^[Yy]$ ]] && ACCESS_MODE=domain || ACCESS_MODE=ip
     else
@@ -217,10 +217,10 @@ if [[ "$DRY_RUN" != true && -r /dev/tty ]]; then
       [[ "$prompted_value" =~ ^[Yy]$ ]] && ACCESS_MODE=domain || ACCESS_MODE=ip
     fi
   fi
-  if [[ "\${ACCESS_MODE,,}" == domain ]]; then
+  if [[ "${ACCESS_MODE,,}" == domain ]]; then
     if [[ -z "$DOMAIN_NAME_INPUT" ]]; then
-      read -r -p "Domain name [\${DOMAIN_NAME:-}]: " prompted_value </dev/tty || prompted_value=""
-      DOMAIN_NAME=\${prompted_value:-\${DOMAIN_NAME:-}}
+      read -r -p "Domain name [${DOMAIN_NAME:-}]: " prompted_value </dev/tty || prompted_value=""
+      DOMAIN_NAME=${prompted_value:-${DOMAIN_NAME:-}}
     fi
     if [[ -z "$USE_LETSENCRYPT_INPUT" ]]; then
       read -r -p "Obtain a free Let's Encrypt HTTPS certificate? [Y/n]: " prompted_value </dev/tty || prompted_value=""
@@ -238,11 +238,12 @@ if [[ "$DRY_RUN" != true && -r /dev/tty ]]; then
   fi
 fi
 
-case "\${USE_LETSENCRYPT,,}" in
+case "${USE_LETSENCRYPT,,}" in
   1|yes|y|true) USE_LETSENCRYPT=true ;;
   0|no|n|false) USE_LETSENCRYPT=false ;;
   *) die "USE_LETSENCRYPT must be true or false." ;;
 esac
+if [[ "${ACCESS_MODE,,}" != domain ]]; then USE_LETSENCRYPT=false; fi
 
 [[ "$INSTALL_DIR" == /* && "$INSTALL_DIR" != "/" && "$INSTALL_DIR" != *$'\n'* &&
    "$INSTALL_DIR" != */../* && "$INSTALL_DIR" != */.. ]] || die "INSTALL_DIR must be a safe absolute directory path."
