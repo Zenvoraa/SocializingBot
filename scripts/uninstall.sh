@@ -45,12 +45,13 @@ add_unique_image() {
   add_unique OWNED_IMAGES "$image_id"
 }
 
-docker_purge_plan_is_scoped() {
+purge_plan_is_scoped() {
   local plan=$1 action package expected matched
+  shift
   while read -r action package _; do
     [[ "$action" == Remv || "$action" == Purg ]] || continue
     matched=false
-    for expected in "${DOCKER_PACKAGES[@]}"; do
+    for expected in "$@"; do
       if [[ "${expected%%:*}" == "${package%%:*}" ]]; then
         matched=true
         break
@@ -434,7 +435,12 @@ if [[ "$DOCKER_AVAILABLE" == true ]]; then
   other_container_count=$(docker ps -aq 2>/dev/null | wc -l | tr -d ' ')
   other_image_count=$(docker image ls -q 2>/dev/null | sort -u | wc -l | tr -d ' ')
   other_volume_count=$(docker volume ls -q 2>/dev/null | wc -l | tr -d ' ')
-  other_network_count=$(docker network ls --format '{{.Name}}' 2>/dev/null | grep -Ev '^(bridge|host|none)$' | wc -l | tr -d ' ')
+  if network_names=$(docker network ls --format '{{.Name}}' 2>/dev/null); then
+    other_network_count=$(printf '%s\n' "$network_names" | awk 'NF && $0 !~ /^(bridge|host|none)$/ { count++ } END { print count+0 }')
+  else
+    other_network_count=1
+    FAILED+=("Could not inspect Docker networks; Docker packages will be preserved.")
+  fi
   if [[ "$other_container_count" -gt 0 ]]; then PRESERVED+=("$other_container_count Docker container(s) remain and were not removed."); fi
   if [[ "$other_image_count" -gt 0 ]]; then PRESERVED+=("$other_image_count Docker image(s) remain and were not removed."); fi
   if [[ "$other_volume_count" -gt 0 ]]; then PRESERVED+=("$other_volume_count Docker volume(s) remain and were not removed."); fi
@@ -590,7 +596,7 @@ if [[ "$(manifest_get docker_installed_by_datingbot)" == true && "$DOCKER_AVAILA
       purge_plan=$(apt-get -s purge "${DOCKER_PACKAGES[@]}" 2>/dev/null || true)
     fi
     if [[ ${#DOCKER_PACKAGES[@]} -gt 0 ]] && [[ -n "$purge_plan" ]] &&
-       docker_purge_plan_is_scoped "$purge_plan" &&
+       purge_plan_is_scoped "$purge_plan" "${DOCKER_PACKAGES[@]}" &&
        apt-get purge -y "${DOCKER_PACKAGES[@]}"; then
           DOCKER_PACKAGES_REMOVED=true
         REMOVED+=("DatingBot-installed Docker packages: ${DOCKER_PACKAGES[*]}")
@@ -628,6 +634,41 @@ if [[ "$DOCKER_PACKAGES_REMOVED" != true ]]; then
   fi
   if [[ "$(manifest_get docker_apt_key_created)" == true && -e /etc/apt/keyrings/docker.asc ]]; then
     PRESERVED+=("Docker apt signing key /etc/apt/keyrings/docker.asc was retained because the Docker engine or workloads remain.")
+  fi
+fi
+
+# Purge only tracked non-Docker packages whose removal plan cannot affect
+# packages outside the installer's ownership manifest. Keep host security and
+# common system utilities because other workloads may rely on them.
+declare -a NON_DOCKER_PACKAGES=()
+for package in "${TRACKED_PACKAGES[@]}"; do
+  [[ -n "$package" ]] || continue
+  package_name="${package%%:*}"
+  case "$package_name" in
+    docker-ce|docker-ce-cli|docker-ce-rootless-extras|containerd.io|docker-buildx-plugin|docker-compose-plugin)
+      continue
+      ;;
+    openssh-server|ufw|ca-certificates|curl|gnupg|git|openssl|jq)
+      PRESERVED+=("Tracked host utility package $package was preserved for server access, security, or shared system use.")
+      continue
+      ;;
+  esac
+  if dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
+    add_unique NON_DOCKER_PACKAGES "$package"
+  fi
+done
+
+if [[ ${#NON_DOCKER_PACKAGES[@]} -gt 0 ]]; then
+  non_docker_purge_plan=$(apt-get -s purge --auto-remove "${NON_DOCKER_PACKAGES[@]}" 2>/dev/null || true)
+  if [[ -n "$non_docker_purge_plan" ]] &&
+     purge_plan_is_scoped "$non_docker_purge_plan" "${NON_DOCKER_PACKAGES[@]}"; then
+    if apt-get purge -y --auto-remove "${NON_DOCKER_PACKAGES[@]}"; then
+      REMOVED+=("Tracked DatingBot-only packages: ${NON_DOCKER_PACKAGES[*]}")
+    else
+      FAILED+=("Could not purge tracked non-Docker packages: ${NON_DOCKER_PACKAGES[*]}.")
+    fi
+  else
+    PRESERVED+=("Tracked non-Docker packages were preserved because apt could not prove that their removal would affect only DatingBot-tracked packages.")
   fi
 fi
 
