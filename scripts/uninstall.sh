@@ -38,6 +38,13 @@ add_unique() {
   list+=("$value")
 }
 
+add_unique_image() {
+  local image=$1 image_id
+  image_id=$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)
+  [[ -n "$image_id" ]] || return 0
+  add_unique OWNED_IMAGES "$image_id"
+}
+
 docker_purge_plan_is_scoped() {
   local plan=$1 action package expected matched
   while read -r action package _; do
@@ -139,7 +146,7 @@ known_service_name() {
 if [[ "$DOCKER_AVAILABLE" == true ]]; then
   if [[ -z "$(manifest_get compose_project)" ]]; then
     for candidate in nexora-backend nexora-mongodb nexora-redis nexora-admin nexora-nginx nexora-certbot datingbot-backend datingbot-mongodb datingbot-redis datingbot-admin datingbot-nginx datingbot-certbot; do
-     project=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$candidate" 2>/dev/null || true)
+      project=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$candidate" 2>/dev/null || true)
       service=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.service" }}' "$candidate" 2>/dev/null || true)
       working_dir=$(docker inspect --type container -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$candidate" 2>/dev/null || true)
       if [[ -n "$project" ]] && known_service_name "$service" "$candidate" &&
@@ -199,32 +206,16 @@ if [[ "$DOCKER_AVAILABLE" == true ]]; then
       done < <(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT_NAME" 2>/dev/null || true)
     fi
     while IFS= read -r image; do
-      [[ -n "$image" ]] && add_unique OWNED_IMAGES "$image"
+      [[ -n "$image" ]] && add_unique_image "$image"
     done < <(docker image ls -q --filter "label=com.docker.compose.project=$PROJECT_NAME" 2>/dev/null | sort -u || true)
   fi
   while IFS= read -r image; do
-    [[ -n "$image" ]] && add_unique OWNED_IMAGES "$image"
+    [[ -n "$image" ]] && add_unique_image "$image"
   done < <(manifest_get docker_images_added | tr '|' '\n')
 
- for candidate in nexora-backend nexora-mongodb nexora-redis nexora-admin nexora-nginx nexora-certbot datingbot-backend datingbot-mongodb datingbot-redis datingbot-admin datingbot-nginx datingbot-certbot; do
+  for candidate in nexora-backend nexora-mongodb nexora-redis nexora-admin nexora-nginx nexora-certbot datingbot-backend datingbot-mongodb datingbot-redis datingbot-admin datingbot-nginx datingbot-certbot; do
     if docker inspect --type container "$candidate" >/dev/null 2>&1; then
       candidate_id=$(docker inspect --type container -f '{{.Id}}' "$candidate" 2>/dev/null || true)
-      if [[ -n "$candidate_id" ]]; then
-        is_owned=false
-
-        for container in "${OWNED_CONTAINERS[@]}"; do
-          if [[ "$container" == "$candidate_id" ]]; then
-            is_owned=true
-            break
-          fi
-        done
-
-        if [[ "$is_owned" == false ]]; then
-          add_unique UNVERIFIED_DOCKER_RESOURCES "container $candidate"
-        fi
-      fi
-    fi
-  done
       if [[ -n "$candidate_id" ]]; then
         is_owned=false
         for container in "${OWNED_CONTAINERS[@]}"; do
@@ -587,7 +578,7 @@ if [[ "$(manifest_get docker_installed_by_datingbot)" == true && "$DOCKER_AVAILA
         -z "$remaining_networks" && -z "$remaining_cache" && "$cache_check_succeeded" == true ]]; then
     for package in "${TRACKED_PACKAGES[@]}"; do
       case "${package%%:*}" in
-        docker-ce|docker-ce-cli|containerd.io|docker-buildx-plugin|docker-compose-plugin)
+        docker-ce|docker-ce-cli|docker-ce-rootless-extras|containerd.io|docker-buildx-plugin|docker-compose-plugin)
           if dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
             DOCKER_PACKAGES+=("$package")
           fi
@@ -643,7 +634,7 @@ fi
 for package in "${TRACKED_PACKAGES[@]}"; do
   if dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
     case "${package%%:*}" in
-      docker-ce|docker-ce-cli|containerd.io|docker-buildx-plugin|docker-compose-plugin)
+      docker-ce|docker-ce-cli|docker-ce-rootless-extras|containerd.io|docker-buildx-plugin|docker-compose-plugin)
         if [[ "$(manifest_get docker_installed_by_datingbot)" == true ]]; then
           PRESERVED+=("Tracked package $package remains because Docker is shared, has residual resources, or could not be safely removed.")
         else
