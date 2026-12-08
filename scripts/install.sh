@@ -98,16 +98,25 @@ INTERNAL_SERVICE_SECRET="${INTERNAL_SERVICE_SECRET_ENV:-}"
 TELEGRAM_WEBHOOK_SECRET="${TELEGRAM_WEBHOOK_SECRET_ENV:-}"
 
 if [[ -z "$TELEGRAM_BOT_TOKEN" || "$TELEGRAM_BOT_TOKEN" == replace_with_* ]]; then
-  warn "TELEGRAM_BOT_TOKEN is not configured yet. The admin panel and backend will install, but Telegram bot polling will remain disabled until it is set."
-  TELEGRAM_BOT_TOKEN="replace_with_bot_token"
+  if [[ "$DRY_RUN" == true ]]; then
+    die "TELEGRAM_BOT_TOKEN is required for an installer dry run."
+  fi
+  TELEGRAM_BOT_TOKEN=""
+  if [[ -r /dev/tty ]]; then
+    while [[ -z "$TELEGRAM_BOT_TOKEN" ]]; do
+      read -r -s -p "Telegram Bot API Token: " TELEGRAM_BOT_TOKEN < /dev/tty || true
+      printf '\n'
+      [[ -n "$TELEGRAM_BOT_TOKEN" ]] || warn "Telegram Bot API Token is required."
+    done
+  else
+    die "TELEGRAM_BOT_TOKEN is required. Set it in environment or /opt/datingbot/datingbot.conf."
+  fi
 fi
 if [[ -z "$MAIN_OWNER_TELEGRAM_ID" ]]; then
   MAIN_OWNER_TELEGRAM_ID="50382626"
   warn "MAIN_OWNER_TELEGRAM_ID was not supplied. Using the project's permanent owner ID 50382626."
 fi
-if [[ "$TELEGRAM_BOT_TOKEN" != replace_with_bot_token ]]; then
-  [[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "Invalid TELEGRAM_BOT_TOKEN format."
-fi
+[[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "Invalid TELEGRAM_BOT_TOKEN format."
 [[ "$MAIN_OWNER_TELEGRAM_ID" =~ ^[0-9]{5,20}$ ]] || die "Invalid MAIN_OWNER_TELEGRAM_ID."
 [[ "$ADMIN_SEED_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "Invalid ADMIN_SEED_EMAIL."
 
@@ -158,7 +167,7 @@ EOF
 fi
 systemctl enable --now docker
 
-if [[ -z "${TELEGRAM_BOT_USERNAME:-}" && "$TELEGRAM_BOT_TOKEN" != replace_with_bot_token ]]; then
+if [[ -z "${TELEGRAM_BOT_USERNAME:-}" ]]; then
   TELEGRAM_BOT_USERNAME=$(curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" 2>/dev/null | jq -r '.result.username // empty' || true)
 fi
 
@@ -379,10 +388,6 @@ WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
 systemctl enable --now datingbot.service
-
-if [[ "$TELEGRAM_BOT_TOKEN" == replace_with_bot_token ]]; then
-  log "Telegram setup remains pending. Set TELEGRAM_BOT_TOKEN in $INSTALL_DIR/datingbot.conf, then rerun this installer."
-fi
 
 for i in {1..30}; do
   if curl -fsS "http://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1 || curl -fkSs "https://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1; then
