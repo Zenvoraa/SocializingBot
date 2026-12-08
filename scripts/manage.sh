@@ -102,24 +102,7 @@ uninstall_project() {
     echo "DatingBot is not installed under $INSTALL_DIR. No uninstall is needed."
     return
   fi
-  echo "This will stop and remove DatingBot services and application files."
-  read_prompt "Type UNINSTALL to continue: " CONFIRM
-  if [[ "$CONFIRM" != UNINSTALL ]]; then
-    echo "Uninstall cancelled."
-    return
-  fi
-
-  read_prompt "Also delete database and uploaded files? (yes/no): " DELETE_DATA
-  if [[ "${DELETE_DATA,,}" == yes ]]; then
-    read_prompt "Type DELETE DATABASE to confirm permanent data deletion: " CONFIRM_DELETE
-    if [[ "$CONFIRM_DELETE" != "DELETE DATABASE" ]]; then
-      echo "Permanent data deletion cancelled."
-      return
-    fi
-    CONFIRM_UNINSTALL=yes DELETE_DATA=1 CONFIRM_DELETE_DATA="DELETE DATABASE" bash "$INSTALL_DIR/scripts/uninstall.sh"
-  else
-    CONFIRM_UNINSTALL=yes DELETE_DATA=0 bash "$INSTALL_DIR/scripts/uninstall.sh"
-  fi
+  bash "$INSTALL_DIR/scripts/uninstall.sh"
 }
 
 print_menu() {

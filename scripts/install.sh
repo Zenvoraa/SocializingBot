@@ -38,6 +38,84 @@ log() { printf '\033[1;32m[DatingBot]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[DatingBot Warning]\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m[DatingBot Error]\033[0m %s\n' "$*" >&2; exit 1; }
 
+MANIFEST_DIR="/var/lib/datingbot"
+MANIFEST_FILE="$MANIFEST_DIR/install-manifest"
+
+manifest_get() {
+  local key=$1
+  [[ -f "$MANIFEST_FILE" ]] || return 0
+  awk -F= -v key="$key" '$1 == key { sub(/^[^=]*=/, ""); value = $0 } END { print value }' "$MANIFEST_FILE"
+}
+
+manifest_set() {
+  local key=$1 value=$2 temporary
+  temporary="$MANIFEST_FILE.tmp.$$"
+  if [[ -f "$MANIFEST_FILE" ]]; then
+    grep -v "^${key}=" "$MANIFEST_FILE" > "$temporary" || true
+  else
+    : > "$temporary"
+  fi
+  printf '%s=%s\n' "$key" "$value" >> "$temporary"
+  chmod 600 "$temporary"
+  mv -f "$temporary" "$MANIFEST_FILE"
+}
+
+manifest_add() {
+  local key=$1 value=$2 current
+  current=$(manifest_get "$key")
+  case "|$current|" in
+    *"|$value|"*) return 0 ;;
+  esac
+  if [[ -n "$current" ]]; then
+    manifest_set "$key" "$current|$value"
+  else
+    manifest_set "$key" "$value"
+  fi
+}
+
+record_installed_packages() {
+  local package
+  [[ -f "$MANIFEST_DIR/packages-before.txt" ]] || return 0
+  while IFS= read -r package; do
+    [[ -n "$package" ]] && manifest_add packages_added "$package"
+  done < <(comm -13 "$MANIFEST_DIR/packages-before.txt" <(dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' 2>/dev/null | awk '$1 == "installed" { print $2 }' | sort -u))
+}
+
+record_compose_images() {
+  local image image_id
+  [[ -f "$MANIFEST_DIR/images-before.txt" ]] || return 0
+  while IFS= read -r image; do
+    [[ -n "$image" ]] || continue
+    image_id=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null || true)
+    if [[ -n "$image_id" ]] && ! grep -Fxq "$image_id" "$MANIFEST_DIR/images-before.txt"; then
+      manifest_add docker_images_added "$image_id"
+      manifest_add docker_image_tags_added "$image"
+    fi
+  done < <(docker compose -f docker-compose.prod.yml -f docker-compose.override.yml config --images 2>/dev/null | sort -u)
+  while IFS= read -r image_id; do
+    [[ -n "$image_id" ]] || continue
+    if ! grep -Fxq "$image_id" "$MANIFEST_DIR/images-before.txt"; then
+      manifest_add docker_images_added "$image_id"
+    fi
+  done < <(docker compose -f docker-compose.prod.yml -f docker-compose.override.yml images -q 2>/dev/null | sort -u)
+}
+
+record_compose_storage() {
+  local resource
+  while IFS= read -r resource; do
+    [[ -n "$resource" ]] || continue
+    if ! grep -Fxq "$resource" "$MANIFEST_DIR/volumes-before.txt"; then
+      manifest_add docker_volumes_added "$resource"
+    fi
+  done < <(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" 2>/dev/null || true)
+  while IFS= read -r resource; do
+    [[ -n "$resource" ]] || continue
+    if ! grep -Fxq "$resource" "$MANIFEST_DIR/networks-before.txt"; then
+      manifest_add docker_networks_added "$resource"
+    fi
+  done < <(docker network ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" 2>/dev/null || true)
+}
+
 is_valid_owner_chat_id() {
   local owner_id=$1
   [[ "$owner_id" =~ ^[0-9]{5,20}$ ]]
@@ -94,7 +172,6 @@ load_config_file() {
   source "$conf_file"
 }
 
-mkdir -p "$INSTALL_DIR"
 load_config_file "$INSTALL_DIR/datingbot.conf"
 if [[ -n "${CONFIG_FILE:-}" && -f "$CONFIG_FILE" ]]; then
   load_config_file "$CONFIG_FILE"
@@ -118,6 +195,9 @@ JWT_REFRESH_SECRET="${JWT_REFRESH_SECRET_ENV:-}"
 ENCRYPTION_KEY="${ENCRYPTION_KEY_ENV:-}"
 INTERNAL_SERVICE_SECRET="${INTERNAL_SERVICE_SECRET_ENV:-}"
 TELEGRAM_WEBHOOK_SECRET="${TELEGRAM_WEBHOOK_SECRET_ENV:-}"
+
+[[ "$INSTALL_DIR" == /* && "$INSTALL_DIR" != "/" && "$INSTALL_DIR" != *$'\n'* &&
+   "$INSTALL_DIR" != */../* && "$INSTALL_DIR" != */.. ]] || die "INSTALL_DIR must be a safe absolute directory path."
 
 if [[ -z "$TELEGRAM_BOT_TOKEN" || "$TELEGRAM_BOT_TOKEN" == replace_with_* ]]; then
   if [[ "$DRY_RUN" == true ]]; then
@@ -161,6 +241,58 @@ fi
 is_valid_owner_chat_id "$MAIN_OWNER_TELEGRAM_ID" || die "Invalid MAIN_OWNER_TELEGRAM_ID: enter a numeric Telegram Chat ID, not a username."
 [[ "$ADMIN_SEED_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "Invalid ADMIN_SEED_EMAIL."
 
+if [[ "$DRY_RUN" != true ]]; then
+  [[ ! -L "$MANIFEST_DIR" && ! -L "$MANIFEST_FILE" ]] || die "The DatingBot ownership manifest path must not be a symbolic link."
+  mkdir -p "$MANIFEST_DIR"
+  chmod 700 "$MANIFEST_DIR"
+  if [[ -f "$MANIFEST_FILE" ]]; then
+    TRACKED_INSTALL_DIR=$(manifest_get install_dir)
+    [[ "$TRACKED_INSTALL_DIR" == "$INSTALL_DIR" ]] || die "The installation manifest belongs to $TRACKED_INSTALL_DIR, not $INSTALL_DIR."
+  else
+    dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' 2>/dev/null | awk '$1 == "installed" { print $2 }' | sort -u > "$MANIFEST_DIR/packages-before.txt"
+    manifest_set manifest_version 1
+    manifest_set install_dir "$INSTALL_DIR"
+    manifest_set docker_installed_by_datingbot false
+    manifest_set host_nginx_installed_by_datingbot false
+    manifest_set systemd_unit_owned false
+    manifest_set docker_apt_source_created false
+    manifest_set docker_apt_key_created false
+    manifest_set firewall_rules_created ""
+    manifest_set packages_added ""
+    manifest_set docker_images_added ""
+    manifest_set docker_image_tags_added ""
+    manifest_set docker_volumes_added ""
+    manifest_set docker_networks_added ""
+    manifest_set install_state incomplete
+    if systemctl is-active --quiet docker.service; then
+      manifest_set docker_service_was_active true
+    else
+      manifest_set docker_service_was_active false
+    fi
+    if systemctl is-enabled --quiet docker.service; then
+      manifest_set docker_service_was_enabled true
+    else
+      manifest_set docker_service_was_enabled false
+    fi
+
+    if ! command -v docker >/dev/null 2>&1; then
+      manifest_set docker_installed_by_datingbot true
+    fi
+    if [[ -e /etc/systemd/system/datingbot.service ]]; then
+      if grep -Fq 'Description=DatingBot Docker Compose Application' /etc/systemd/system/datingbot.service &&
+         grep -Fq "WorkingDirectory=$INSTALL_DIR" /etc/systemd/system/datingbot.service; then
+        manifest_set systemd_unit_owned true
+      fi
+    else
+      manifest_set systemd_unit_owned true
+    fi
+  fi
+
+  if [[ -e /etc/systemd/system/datingbot.service && "$(manifest_get systemd_unit_owned)" != true ]]; then
+    die "An unrelated /etc/systemd/system/datingbot.service already exists; refusing to overwrite it."
+  fi
+fi
+
 if [[ -z "$ADMIN_SEED_PASSWORD" || "$ADMIN_SEED_PASSWORD" == replace_with_* ]]; then
   if [[ -f "$INSTALL_DIR/.admin-credentials" ]]; then
     load_env_file "$INSTALL_DIR/.admin-credentials"
@@ -169,9 +301,11 @@ if [[ -z "$ADMIN_SEED_PASSWORD" || "$ADMIN_SEED_PASSWORD" == replace_with_* ]]; 
 fi
 if [[ -z "$ADMIN_SEED_PASSWORD" || ${#ADMIN_SEED_PASSWORD} -lt 12 ]]; then
   ADMIN_SEED_PASSWORD=$(openssl rand -base64 24 | tr -d '\n')
-  mkdir -p "$INSTALL_DIR"
-  printf 'ADMIN_SEED_EMAIL=%s\nADMIN_SEED_PASSWORD=%s\n' "$ADMIN_SEED_EMAIL" "$ADMIN_SEED_PASSWORD" > "$INSTALL_DIR/.admin-credentials"
-  chmod 600 "$INSTALL_DIR/.admin-credentials"
+  if [[ "$DRY_RUN" != true ]]; then
+    mkdir -p "$INSTALL_DIR"
+    printf 'ADMIN_SEED_EMAIL=%s\nADMIN_SEED_PASSWORD=%s\n' "$ADMIN_SEED_EMAIL" "$ADMIN_SEED_PASSWORD" > "$INSTALL_DIR/.admin-credentials"
+    chmod 600 "$INSTALL_DIR/.admin-credentials"
+  fi
 fi
 
 JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-$(openssl rand -hex 32)}
@@ -186,16 +320,39 @@ for secret in JWT_ACCESS_SECRET JWT_REFRESH_SECRET ENCRYPTION_KEY INTERNAL_SERVI
   [[ ${#value} -ge 16 ]] || die "$secret is too short."
 done
 
+if [[ "$DRY_RUN" == true ]]; then
+  [[ "$PANEL_PORT" =~ ^[0-9]+$ ]] || die "Invalid PANEL_PORT."
+  if [[ "${ACCESS_MODE,,}" == domain ]]; then
+    [[ -n "$DOMAIN_NAME" ]] || die "DOMAIN_NAME is required for domain access."
+    [[ "$DOMAIN_NAME" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[A-Za-z]{2,63}$ ]] || die "Invalid DOMAIN_NAME."
+  fi
+  log "Dry-run configuration validated; no packages, services, firewall rules, or files were changed."
+  log "Repository: $GITHUB_REPOSITORY"
+  log "Install directory: $INSTALL_DIR"
+  log "Access mode: ${ACCESS_MODE,,}"
+  log "Panel port: $PANEL_PORT"
+  if [[ "${ACCESS_MODE,,}" == domain ]]; then log "Domain: $DOMAIN_NAME"; fi
+  exit 0
+fi
+
 log "Ubuntu ${VERSION_ID:-unknown} detected on ${ARCH}."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y ca-certificates curl gnupg git openssl ufw jq openssh-server
+if ! apt-get install -y ca-certificates curl gnupg git openssl ufw jq openssh-server; then
+  record_installed_packages
+  die "Installing required system packages failed."
+fi
+record_installed_packages
 
 if ! command -v docker >/dev/null 2>&1; then
   install -m 0755 -d /etc/apt/keyrings
-  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-  chmod a+r /etc/apt/keyrings/docker.asc
-  cat > /etc/apt/sources.list.d/docker.sources <<EOF
+  if [[ ! -e /etc/apt/keyrings/docker.asc ]]; then
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    manifest_set docker_apt_key_created true
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/docker.sources ]]; then
+    cat > /etc/apt/sources.list.d/docker.sources <<EOF
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
 Suites: ${UBUNTU_CODENAME:-${VERSION_CODENAME}}
@@ -203,10 +360,23 @@ Components: stable
 Architectures: ${ARCH}
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF
+    manifest_set docker_apt_source_created true
+  fi
   apt-get update -y
-  apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  if ! apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; then
+    record_installed_packages
+    die "Installing Docker packages failed."
+  fi
+  record_installed_packages
 fi
 systemctl enable --now docker
+record_installed_packages
+
+if [[ ! -f "$MANIFEST_DIR/images-before.txt" ]]; then
+  docker image ls --no-trunc -q 2>/dev/null | sort -u > "$MANIFEST_DIR/images-before.txt" || : > "$MANIFEST_DIR/images-before.txt"
+  docker volume ls -q 2>/dev/null | sort -u > "$MANIFEST_DIR/volumes-before.txt" || : > "$MANIFEST_DIR/volumes-before.txt"
+  docker network ls -q 2>/dev/null | sort -u > "$MANIFEST_DIR/networks-before.txt" || : > "$MANIFEST_DIR/networks-before.txt"
+fi
 
 if [[ -z "${TELEGRAM_BOT_USERNAME:-}" ]]; then
   TELEGRAM_BOT_USERNAME=$(curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" 2>/dev/null | jq -r '.result.username // empty' || true)
@@ -228,16 +398,6 @@ if [[ "${ACCESS_MODE,,}" == domain ]]; then
 else
   ACCESS_MODE=ip
   DOMAIN_NAME=""
-fi
-
-if [[ "$DRY_RUN" == true ]]; then
-  log "Dry-run configuration validated."
-  log "Repository: $GITHUB_REPOSITORY"
-  log "Install directory: $INSTALL_DIR"
-  log "Access mode: $ACCESS_MODE"
-  log "Panel port: $PANEL_PORT"
-  if [[ "$ACCESS_MODE" == domain ]]; then log "Domain: $DOMAIN_NAME"; else log "Public IP: $PUBLIC_IP"; fi
-  exit 0
 fi
 
 mkdir -p "$INSTALL_DIR"
@@ -369,12 +529,56 @@ services:
       - ./certbot/conf:/selfsigned:ro
 EOF
 
-ufw allow OpenSSH >/dev/null 2>&1 || true
-ufw allow 80/tcp >/dev/null 2>&1 || true
-ufw allow "$PANEL_PORT/tcp" >/dev/null 2>&1 || true
+if [[ -z "$(manifest_get ufw_was_active)" ]]; then
+  if ufw status 2>/dev/null | grep -q '^Status: active'; then
+    manifest_set ufw_was_active true
+  else
+    manifest_set ufw_was_active false
+  fi
+fi
+record_ufw_rule() {
+  local rule=$1
+  if ! ufw show added 2>/dev/null | grep -Fqx "ufw allow $rule"; then
+    manifest_add firewall_rules_created "$rule"
+  fi
+  ufw allow "$rule" >/dev/null 2>&1 || true
+}
+record_ufw_rule OpenSSH
+record_ufw_rule 80/tcp
+record_ufw_rule "$PANEL_PORT/tcp"
 ufw --force enable >/dev/null 2>&1 || true
 
+COMPOSE_PROJECT=$(docker compose -f docker-compose.prod.yml -f docker-compose.override.yml config --format json 2>/dev/null | jq -r '.name // empty' || true)
+[[ "$COMPOSE_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "Unable to determine a safe Docker Compose project name."
+manifest_set compose_project "$COMPOSE_PROJECT"
+
+while IFS= read -r existing_container; do
+  [[ -n "$existing_container" ]] || continue
+  existing_service=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' "$existing_container" 2>/dev/null || true)
+  existing_name=$(docker inspect -f '{{.Name}}' "$existing_container" 2>/dev/null | sed 's#^/##' || true)
+  existing_dir=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$existing_container" 2>/dev/null || true)
+  case "$existing_service:$existing_name" in
+    mongodb:nexora-mongodb|redis:nexora-redis|backend:nexora-backend|admin:nexora-admin|nginx:nexora-nginx|certbot:nexora-certbot) ;;
+    *) die "Docker Compose project '$COMPOSE_PROJECT' contains an unexpected container '$existing_name'; refusing to modify it." ;;
+  esac
+  [[ -z "$existing_dir" || "$existing_dir" == "$INSTALL_DIR" ]] || die "Docker container '$existing_name' belongs to '$existing_dir', not '$INSTALL_DIR'."
+done < <(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" 2>/dev/null || true)
+
+for service in mongodb redis backend admin nginx certbot; do
+  expected_name="nexora-$service"
+  if docker inspect "$expected_name" >/dev/null 2>&1; then
+    existing_project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$expected_name" 2>/dev/null || true)
+    existing_service=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' "$expected_name" 2>/dev/null || true)
+    existing_dir=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$expected_name" 2>/dev/null || true)
+    [[ "$existing_project" == "$COMPOSE_PROJECT" && "$existing_service" == "$service" &&
+       ( -z "$existing_dir" || "$existing_dir" == "$INSTALL_DIR" ) ]] ||
+      die "A Docker container named '$expected_name' is not verifiably owned by this installation."
+  fi
+done
+
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d --build
+record_compose_images
+record_compose_storage
 
 docker exec nexora-mongodb mongosh --quiet --eval 'try { rs.status().ok } catch (e) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongodb:27017"}]}) }' >/dev/null 2>&1 || true
 
@@ -429,6 +633,7 @@ WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
 systemctl enable --now datingbot.service
+manifest_set install_state installed
 
 for i in {1..30}; do
   if curl -fsS "http://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1 || curl -fkSs "https://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1; then

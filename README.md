@@ -294,7 +294,7 @@ Run the non-interactive installer:
 sudo bash /opt/datingbot/scripts/install.sh
 ```
 
-The installer installs Docker Compose, starts MongoDB/Redis, builds the backend/admin containers, configures Nginx, creates systemd startup integration, and runs health checks.
+The installer tracks the resources it creates in the root-owned `/var/lib/datingbot/install-manifest`. It installs Docker only when the Docker CLI is absent, starts the MongoDB/Redis/backend/admin/Nginx/Certbot Compose services, configures the containerized Nginx reverse proxy, creates systemd startup integration, and runs health checks.
 
 Verify the installation:
 
@@ -354,7 +354,7 @@ sudo /opt/datingbot/scripts/backup.sh
 Enter the project directory:
 
 ```bash
-cd /opt/datingbot
+cd /opt/datingbotB
 ```
 
 Download the latest code:
@@ -432,10 +432,13 @@ sudo env CONFIRM_RESTORE=RESTORE RESTORE_ENV=1 ./scripts/restore.sh /opt/datingb
 | Backend logs | `cd /opt/datingbot && sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml logs --tail=200 -f backend` |
 | Backup | `sudo /opt/datingbot/scripts/backup.sh` |
 | Restore | `sudo env CONFIRM_RESTORE=RESTORE ./scripts/restore.sh BACKUP_DIRECTORY` |
-| Uninstall without deleting data | `sudo env CONFIRM_UNINSTALL=yes ./scripts/uninstall.sh` |
-| Uninstall and delete data | `sudo env CONFIRM_UNINSTALL=yes DELETE_DATA=1 CONFIRM_DELETE_DATA='DELETE DATABASE' ./scripts/uninstall.sh` |
+| Complete uninstall | `sudo /opt/datingbot/scripts/uninstall.sh` |
 | Interactive management menu | `curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/manage.sh | sudo bash` |
 | Installer with management menu | `sudo bash /opt/datingbot/scripts/install.sh --menu` |
+
+Complete uninstall displays its detected resources and requires typing `UNINSTALL DATINGBOT`. It permanently deletes DatingBot-owned database volumes, uploads, environment secrets, backups, and app-local TLS files. For non-interactive use, set `CONFIRM_UNINSTALL=yes` only after reviewing the script's resource checks.
+
+The uninstaller removes project-labeled Docker resources and tracked resources/packages only. It preserves a pre-existing Docker engine, shared Docker resources and build cache, host Nginx/Node.js/npm, shared package dependencies, SSH firewall access, external certificates, and cron/log files it cannot attribute safely. Legacy installations without a manifest are cleaned only where Docker/systemd ownership can be established; uncertain resources are reported and retained. Any remaining tracked DatingBot resource causes an incomplete exit status rather than a success claim.
 
 ### Troubleshooting
 
