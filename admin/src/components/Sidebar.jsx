@@ -60,7 +60,7 @@ export function Sidebar({ admin = null }) {
       <div className="flex items-center justify-between border-b border-slate-800 bg-surface-900 px-4 py-3 lg:hidden">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-400">
-            Nexora
+            {APP_NAME}
           </p>
           <span className="text-base font-semibold text-slate-100">{t('admin_console')}</span>
         </div>
