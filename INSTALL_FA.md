@@ -1,0 +1,110 @@
+# راهنمای نصب دیتینگ‌بات روی Ubuntu
+
+این پروژه شامل Backend Node.js، ربات تلگرام، MongoDB، Redis، پنل مدیریتی Next.js و Nginx است.
+
+## پیش‌نیازهای سرور
+
+- Ubuntu 22.04 یا جدیدتر
+- معماری amd64 یا arm64
+- دسترسی root یا sudo
+- پورت‌های TCP 22 و 80
+- پورت انتخابی پنل، پیش‌فرض 443
+- توکن ربات تلگرام از BotFather
+- شناسه عددی مالک اصلی تلگرام
+
+## نصب تک‌خطی
+
+پس از انتشار پروژه در GitHub و قرار گرفتن نصب‌کننده روی شاخه اصلی:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/scripts/install.sh | sudo bash
+```
+
+USERNAME و REPOSITORY را با نام واقعی مخزن جایگزین کنید.
+
+نصب‌کننده این موارد را می‌پرسد:
+
+- مخزن GitHub
+- نام برنامه
+- توکن ربات تلگرام
+- نام کاربری ربات بدون @
+- شناسه عددی مالک اصلی
+- ایمیل و رمز اولیه ادمین
+- روش دسترسی: IP یا دامنه
+- پورت پنل، پیش‌فرض 443
+- دامنه در حالت دامنه
+
+## حالت دسترسی با IP
+
+اگر پنل فقط با IP سرور قابل دسترس باشد، سیستم یک گواهی خودامضای HTTPS می‌سازد. مرورگر ممکن است هشدار گواهینامه نشان دهد؛ این حالت گواهی عمومی و معتبر Let's Encrypt ندارد.
+
+## حالت دسترسی با دامنه
+
+دامنه باید قبلاً به IP عمومی سرور متصل باشد. مثال DNS:
+
+```text
+admin.example.com A SERVER_PUBLIC_IP
+```
+
+نصب‌کننده DNS را بررسی می‌کند. سپس Nginx و Certbot گواهی TLS را دریافت می‌کنند. گواهی و تمدید آن به صورت خودکار در Docker نگهداری می‌شوند.
+
+## پورت سفارشی
+
+پورت 443 پیش‌فرض است. اگر پورت 8443 انتخاب شود، آدرس پنل به صورت زیر خواهد بود:
+
+```text
+https://admin.example.com:8443
+```
+
+نصب‌کننده پورت Docker، Nginx، Firewall و آدرس برنامه را هماهنگ تنظیم می‌کند.
+
+## بررسی نصب
+
+```bash
+cd /opt/datingbot
+sudo ./scripts/health-check.sh
+sudo docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps
+```
+
+## به‌روزرسانی امن
+
+```bash
+cd /opt/datingbot
+sudo ./scripts/update.sh
+```
+
+قبل از به‌روزرسانی، فایل `.env` و dump MongoDB در پوشه `backups` نگهداری می‌شود.
+
+## پشتیبان‌گیری
+
+```bash
+sudo /opt/datingbot/scripts/backup.sh
+```
+
+پشتیبان شامل MongoDB، آپلودها، فایل `.env` و تنظیمات Certbot است.
+
+## بازیابی
+
+```bash
+sudo /opt/datingbot/scripts/restore.sh /opt/datingbot/backups/TIMESTAMP
+```
+
+بازیابی دیتابیس نیازمند تایپ دقیق `RESTORE` است.
+
+## حذف نصب
+
+```bash
+sudo /opt/datingbot/scripts/uninstall.sh
+```
+
+حذف برنامه دیتابیس را حفظ می‌کند مگر اینکه تأیید جداگانه برای حذف Volumeها داده شود.
+
+## عیب‌یابی
+
+```bash
+sudo docker compose -f /opt/datingbot/docker-compose.prod.yml -f /opt/datingbot/docker-compose.override.yml logs --tail=200
+sudo ufw status
+sudo systemctl status datingbot.service
+```
+
+اگر SSL دامنه کار نمی‌کند، پورت 80 از اینترنت قابل دسترس باشد، DNS درست باشد، دامنه تایپی اشتباه نداشته باشد و سرویس nginx اجرا شده باشد.

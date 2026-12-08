@@ -1,0 +1,43 @@
+{
+  "name": "datingbot-backend",
+  "version": "1.0.0",
+  "description": "Backend API, Telegram Bot, Socket.IO, and background workers for Telegram Dating & Social Connection Platform",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "test:db": "node scripts/verify-connections.js",
+    "lint": "node --check src/app.js && node --check src/server.js",
+    "migrate:multi-admin": "node scripts/migrate-multi-admin.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.5",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "hpp": "^0.2.3",
+    "ioredis": "^5.5.0",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5",
+    "morgan": "^1.10.0",
+    "node-cron": "^3.0.3",
+    "rate-limit-redis": "^4.2.0",
+    "socket.io": "^4.8.1",
+    "telegraf": "^4.16.3",
+    "uuid": "^11.0.5",
+    "winston": "^3.17.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9",
+    "supertest": "^7.0.0"
+  }
+}
