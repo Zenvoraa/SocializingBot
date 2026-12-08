@@ -1,0 +1,25 @@
+name: Installer Validation
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check shell script syntax
+        run: bash -n scripts/install.sh scripts/uninstall.sh scripts/update.sh
+
+      - name: Validate production Compose configuration
+        run: |
+          printf 'APP_NAME=Nexora\nPANEL_PORT=8443\n' > .env
+          docker compose -f docker-compose.prod.yml config --quiet
