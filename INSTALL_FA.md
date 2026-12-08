@@ -46,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/script
 admin.example.com A SERVER_PUBLIC_IP
 ```
 
-نصب‌کننده DNS را بررسی می‌کند. سپس Nginx و Certbot گواهی TLS را دریافت می‌کنند. گواهی و تمدید آن به صورت خودکار در Docker نگهداری می‌شوند.
+نصب‌کننده DNS را بررسی می‌کند. اگر هنگام نصب دریافت گواهی را تأیید کرده باشی، Certbot گواهی Let's Encrypt را می‌گیرد و Nginx از HTTPS استفاده می‌کند. تمدید گواهی نیز به‌صورت خودکار انجام می‌شود. اگر دریافت گواهی را رد کنی، دامنه با HTTP روی پورت انتخابی در دسترس خواهد بود.
 
 ## پورت سفارشی
 
