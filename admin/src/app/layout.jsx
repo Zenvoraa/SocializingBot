@@ -4,9 +4,11 @@ import { ToastProvider } from '@/components/ToastProvider';
 import { LanguageProvider } from '@/components/LanguageProvider';
 import { normalizeLanguage } from '@/lib/i18n';
 
+const appName = process.env.NEXT_PUBLIC_APP_NAME || 'Nexora';
+
 export const metadata = {
-  title: 'Nexora Admin Dashboard',
-  description: 'Operations, Finance, Moderation, and Analytics console for Nexora Dating Bot',
+  title: `${appName} Admin Dashboard`,
+  description: `Operations, Finance, Moderation, and Analytics console for ${appName} Dating Bot`,
 };
 
 export default async function RootLayout({ children }) {
