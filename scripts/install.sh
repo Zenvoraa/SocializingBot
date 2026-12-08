@@ -3,6 +3,11 @@ set -Eeuo pipefail
 
 DRY_RUN=false
 CHECK_OWNER_ID=""
+if [[ "${1:-}" == "--menu" ]]; then
+  if [[ ${EUID:-$(id -u)} -ne 0 ]]; then exec sudo bash "$0" --menu; fi
+  if [[ -f /opt/datingbot/scripts/manage.sh ]]; then exec bash /opt/datingbot/scripts/manage.sh; fi
+  die "DatingBot is not installed yet. Run this installer without --menu first."
+fi
 for arg in "$@"; do
   if [[ "$arg" == "--dry-run" ]]; then DRY_RUN=true; fi
   if [[ "$arg" == --check-owner-id=* ]]; then CHECK_OWNER_ID=${arg#*=}; fi

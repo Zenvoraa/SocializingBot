@@ -434,6 +434,8 @@ sudo env CONFIRM_RESTORE=RESTORE RESTORE_ENV=1 ./scripts/restore.sh /opt/datingb
 | Restore | `sudo env CONFIRM_RESTORE=RESTORE ./scripts/restore.sh BACKUP_DIRECTORY` |
 | Uninstall without deleting data | `sudo env CONFIRM_UNINSTALL=yes ./scripts/uninstall.sh` |
 | Uninstall and delete data | `sudo env CONFIRM_UNINSTALL=yes DELETE_DATA=1 CONFIRM_DELETE_DATA='DELETE DATABASE' ./scripts/uninstall.sh` |
+| Interactive management menu | `curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/manage.sh | sudo bash` |
+| Installer with management menu | `sudo bash /opt/datingbot/scripts/install.sh --menu` |
 
 ### Troubleshooting
 
