@@ -11,6 +11,16 @@ require_root() {
   fi
 }
 
+read_prompt() {
+  local prompt=$1
+  local variable=$2
+  if [[ -r /dev/tty ]]; then
+    IFS= read -r -p "$prompt" "$variable" </dev/tty
+  else
+    IFS= read -r -p "$prompt" "$variable"
+  fi
+}
+
 ensure_installed() {
   if [[ ! -d "$INSTALL_DIR" ]]; then
     echo "DatingBot is not installed in $INSTALL_DIR." >&2
@@ -64,8 +74,8 @@ backup_project() {
 restore_project() {
   require_root
   ensure_installed
-  read -r -p "Backup directory: " BACKUP_DIR
-  read -r -p "Type RESTORE to continue: " CONFIRM
+  read_prompt "Backup directory: " BACKUP_DIR
+  read_prompt "Type RESTORE to continue: " CONFIRM
   if [[ "$CONFIRM" != RESTORE ]]; then
     echo "Restore cancelled."
     return
@@ -93,15 +103,15 @@ uninstall_project() {
     return
   fi
   echo "This will stop and remove DatingBot services and application files."
-  read -r -p "Type UNINSTALL to continue: " CONFIRM
+  read_prompt "Type UNINSTALL to continue: " CONFIRM
   if [[ "$CONFIRM" != UNINSTALL ]]; then
     echo "Uninstall cancelled."
     return
   fi
 
-  read -r -p "Also delete database and uploaded files? (yes/no): " DELETE_DATA
+  read_prompt "Also delete database and uploaded files? (yes/no): " DELETE_DATA
   if [[ "${DELETE_DATA,,}" == yes ]]; then
-    read -r -p "Type DELETE DATABASE to confirm permanent data deletion: " CONFIRM_DELETE
+    read_prompt "Type DELETE DATABASE to confirm permanent data deletion: " CONFIRM_DELETE
     if [[ "$CONFIRM_DELETE" != "DELETE DATABASE" ]]; then
       echo "Permanent data deletion cancelled."
       return
@@ -158,7 +168,7 @@ if [[ ! -d "$INSTALL_DIR" && "${1:-}" != "install" ]]; then
 fi
 while true; do
   print_menu
-  read -r -p "Select an option: " choice
+  read_prompt "Select an option: " choice
   case "$choice" in
     1) reinstall_project ;;
     2) update_project ;;
