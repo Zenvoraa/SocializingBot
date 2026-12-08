@@ -294,7 +294,7 @@ RESTORE
 برای حذف DatingBot از سرور:
 
 ```bash
-sudo /opt/datingbot/scripts/uninstall.sh
+bash /opt/datingbot/scripts/uninstall.sh
 ```
 
 ### 🔍 منابعی که اسکریپت شناسایی و حذف می‌کند
