@@ -22,6 +22,8 @@ import {
   X,
 } from 'lucide-react';
 
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'Nexora';
+
 const NAV_ITEMS = [
   { label: 'Overview', href: '/', icon: LayoutDashboard, roles: null },
   { label: 'Users', href: '/users', icon: Users, roles: ['super_admin', 'admin', 'moderator', 'support_agent'] },
@@ -81,7 +83,7 @@ export function Sidebar({ admin = null }) {
           <div className="mb-6 hidden items-center justify-between px-2 lg:flex">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-indigo-400">
-                Nexora
+                {APP_NAME}
               </p>
               <h1 className="text-lg font-semibold text-slate-100">{t('admin_console')}</h1>
             </div>
