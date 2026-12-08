@@ -725,11 +725,124 @@ manifest_set install_state installed
 
 for i in {1..30}; do
   if curl -fsS "http://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1 || curl -fkSs "https://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1; then
-    log "Installation health check passed."
-    log "Admin panel: $PUBLIC_SCHEME://${DOMAIN_NAME:-$PUBLIC_IP}:$PANEL_PORT"
-    exit 0
+    break
+  fi
+  if [[ "$i" == 30 ]]; then
+    die "Installation completed but health verification timed out."
   fi
   sleep 2
 done
 
-die "Installation completed but health verification timed out."
+# Verify all expected containers before reporting a successful installation.
+INSTALLATION_SERVICES_OK=true
+service_summary() {
+  local service=$1 container_id state health display
+  container_id=$(docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps -q "$service" 2>/dev/null || true)
+  if [[ -z "$container_id" ]]; then
+    INSTALLATION_SERVICES_OK=false
+    printf '  %-18s %s\n' "$service" "MISSING"
+    return
+  fi
+
+  state=$(docker inspect -f '{{.State.Status}}' "$container_id" 2>/dev/null || printf 'unknown')
+  health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container_id" 2>/dev/null || printf 'unknown')
+  if [[ "$state" != running ]]; then
+    INSTALLATION_SERVICES_OK=false
+    display="NOT RUNNING ($state)"
+  elif [[ "$health" == unhealthy || "$health" == starting || "$health" == unknown ]]; then
+    INSTALLATION_SERVICES_OK=false
+    display="NOT READY ($health)"
+  elif [[ "$health" == healthy ]]; then
+    display="HEALTHY"
+  else
+    display="RUNNING"
+  fi
+  printf '  %-18s %s\n' "$service" "$display"
+}
+
+PANEL_HOST="${DOMAIN_NAME:-$PUBLIC_IP}"
+PANEL_URL="$PUBLIC_SCHEME://$PANEL_HOST:$PANEL_PORT"
+if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
+  ACCESS_LABEL="Domain + Let's Encrypt HTTPS"
+  HTTP_URL="http://$DOMAIN_NAME (redirects to HTTPS)"
+  CERT_FILE="$INSTALL_DIR/certbot/conf/live/$DOMAIN_NAME/fullchain.pem"
+elif [[ "$ACCESS_MODE" == domain ]]; then
+  ACCESS_LABEL="Domain + HTTP"
+  HTTP_URL="http://$DOMAIN_NAME:$PANEL_PORT"
+  CERT_FILE=""
+else
+  ACCESS_LABEL="Public IP + self-signed HTTPS"
+  HTTP_URL="Not configured"
+  CERT_FILE=""
+fi
+
+CERT_STATUS="NOT CONFIGURED"
+CERT_EXPIRY="N/A"
+if [[ "$ACCESS_MODE" == ip ]]; then
+  CERT_STATUS="SELF-SIGNED"
+  CERT_FILE="$INSTALL_DIR/certbot/conf/selfsigned.crt"
+elif [[ "$USE_LETSENCRYPT" == true ]]; then
+  if [[ -s "$CERT_FILE" ]] && openssl x509 -in "$CERT_FILE" -noout >/dev/null 2>&1; then
+    CERT_STATUS="ACTIVE (Let's Encrypt)"
+    CERT_END_DATE=$(openssl x509 -in "$CERT_FILE" -noout -enddate | cut -d= -f2-)
+    CERT_EXPIRY=$(date -d "$CERT_END_DATE" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || printf '%s' "$CERT_END_DATE")
+  else
+    CERT_STATUS="MISSING / NOT VERIFIED"
+    INSTALLATION_SERVICES_OK=false
+  fi
+fi
+
+PANEL_HTTP_STATUS="UNVERIFIED"
+if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
+  PANEL_HTTP_STATUS=$(curl -kfsS -o /dev/null -w '%{http_code}' --resolve "$DOMAIN_NAME:$PANEL_PORT:127.0.0.1" "$PANEL_URL/login" 2>/dev/null || printf 'FAILED')
+else
+  PANEL_HTTP_STATUS=$(curl -kfsS -o /dev/null -w '%{http_code}' "$PANEL_URL/login" 2>/dev/null || printf 'FAILED')
+fi
+if [[ ! "$PANEL_HTTP_STATUS" =~ ^2[0-9][0-9]$ ]]; then
+  INSTALLATION_SERVICES_OK=false
+fi
+
+printf '\n'
+printf '%s\n' '============================================================'
+printf '                 %s INSTALLATION SUMMARY\n' "$APP_NAME"
+printf '%s\n' '============================================================'
+if [[ "$INSTALLATION_SERVICES_OK" == true ]]; then
+  printf '  Installation Status : SUCCESS\n'
+else
+  printf '  Installation Status : WARNING - CHECK REQUIRED\n'
+fi
+printf '\n'
+printf '  Application Name    : %s\n' "$APP_NAME"
+printf '  Access Mode         : %s\n' "$ACCESS_LABEL"
+if [[ "$ACCESS_MODE" == domain ]]; then
+  printf '  Domain              : %s\n' "$DOMAIN_NAME"
+else
+  printf '  Public IP           : %s\n' "$PUBLIC_IP"
+fi
+printf '  Panel Port          : %s/tcp\n' "$PANEL_PORT"
+printf '  Panel URL           : %s\n' "$PANEL_URL"
+printf '  HTTP Access         : %s\n' "$HTTP_URL"
+printf '  Panel HTTP Status   : %s (/login)\n' "$PANEL_HTTP_STATUS"
+printf '  SSL Certificate     : %s\n' "$CERT_STATUS"
+printf '  SSL Expiration      : %s\n' "$CERT_EXPIRY"
+printf '\n'
+printf '  Docker Services:\n'
+service_summary nginx
+service_summary admin
+service_summary backend
+service_summary mongodb
+service_summary redis
+service_summary certbot
+printf '\n'
+printf '  Install Directory   : %s\n' "$INSTALL_DIR"
+printf '  Admin Credentials   : %s/.admin-credentials\n' "$INSTALL_DIR"
+printf '%s\n' '============================================================'
+if [[ "$INSTALLATION_SERVICES_OK" == true ]]; then
+  printf '  %s has been installed successfully!\n' "$APP_NAME"
+  printf '  Open the Panel URL above to access your admin panel.\n'
+  exit 0
+fi
+
+printf '  Installation finished with warnings. Review the service\n'
+printf '  statuses above and run: docker compose -f %s/docker-compose.prod.yml ps\n' "$INSTALL_DIR"
+exit 1
