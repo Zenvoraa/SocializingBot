@@ -741,7 +741,7 @@ service_summary() {
   if [[ -z "$container_id" ]]; then
     INSTALLATION_SERVICES_OK=false
     printf -v service_line '  %-18s %s' "$service" "MISSING"
-    SERVICE_STATUS_OUTPUT+="$service_line"$'\n'
+    SERVICE_STATUS_OUTPUT+="$service_line"$'\n'$'\n'
     return
   fi
 
@@ -759,7 +759,7 @@ service_summary() {
     display="RUNNING"
   fi
   printf -v service_line '  %-18s %s' "$service" "$display"
-  SERVICE_STATUS_OUTPUT+="$service_line"
+  SERVICE_STATUS_OUTPUT+="$service_line"$'\n'
 }
 
 SERVICE_STATUS_OUTPUT=""
