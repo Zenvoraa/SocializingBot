@@ -116,9 +116,9 @@ uninstall_project() {
       echo "Permanent data deletion cancelled."
       return
     fi
-    CONFIRM_UNINSTALL=yes DELETE_DATA=1 CONFIRM_DELETE_DATA="DELETE DATABASE" "$INSTALL_DIR/scripts/uninstall.sh"
+    CONFIRM_UNINSTALL=yes DELETE_DATA=1 CONFIRM_DELETE_DATA="DELETE DATABASE" bash "$INSTALL_DIR/scripts/uninstall.sh"
   else
-    CONFIRM_UNINSTALL=yes DELETE_DATA=0 "$INSTALL_DIR/scripts/uninstall.sh"
+    CONFIRM_UNINSTALL=yes DELETE_DATA=0 bash "$INSTALL_DIR/scripts/uninstall.sh"
   fi
 }
 
