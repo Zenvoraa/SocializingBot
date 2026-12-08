@@ -19,6 +19,7 @@ INSTALL_DIR_INPUT="${INSTALL_DIR:-}"
 APP_NAME_INPUT="${APP_NAME:-}"
 ACCESS_MODE_INPUT="${ACCESS_MODE:-}"
 PANEL_PORT_INPUT="${PANEL_PORT:-}"
+USE_LETSENCRYPT_INPUT="${USE_LETSENCRYPT:-}"
 DOMAIN_NAME_INPUT="${DOMAIN_NAME:-}"
 TELEGRAM_BOT_USERNAME_INPUT="${TELEGRAM_BOT_USERNAME:-}"
 TELEGRAM_BOT_TOKEN_INPUT="${TELEGRAM_BOT_TOKEN:-}"
@@ -30,6 +31,7 @@ INSTALL_DIR="/opt/datingbot"
 APP_NAME="Nexora"
 ACCESS_MODE="ip"
 PANEL_PORT="443"
+USE_LETSENCRYPT="true"
 DOMAIN_NAME=""
 TELEGRAM_BOT_USERNAME=""
 ADMIN_SEED_EMAIL="admin@example.com"
@@ -150,6 +152,10 @@ load_env_file() {
     value=$(printf '%s' "$value" | sed 's/^"//; s/"$//')
     case "$key" in
       APP_NAME) [[ -z "${APP_NAME_ENV:-}" ]] && APP_NAME_ENV=$value ;;
+      ACCESS_MODE) [[ -z "${ACCESS_MODE_ENV:-}" ]] && ACCESS_MODE_ENV=$value ;;
+      PANEL_PORT) [[ -z "${PANEL_PORT_ENV:-}" ]] && PANEL_PORT_ENV=$value ;;
+      USE_LETSENCRYPT) [[ -z "${USE_LETSENCRYPT_ENV:-}" ]] && USE_LETSENCRYPT_ENV=$value ;;
+      DOMAIN_NAME) [[ -z "${DOMAIN_NAME_ENV:-}" ]] && DOMAIN_NAME_ENV=$value ;;
       TELEGRAM_BOT_USERNAME) [[ -z "${TELEGRAM_BOT_USERNAME_ENV:-}" ]] && TELEGRAM_BOT_USERNAME_ENV=$value ;;
       TELEGRAM_BOT_TOKEN) [[ -z "${TELEGRAM_BOT_TOKEN_ENV:-}" ]] && TELEGRAM_BOT_TOKEN_ENV=$value ;;
       MAIN_OWNER_TELEGRAM_ID) [[ -z "${MAIN_OWNER_TELEGRAM_ID_ENV:-}" ]] && MAIN_OWNER_TELEGRAM_ID_ENV=$value ;;
@@ -182,9 +188,10 @@ GITHUB_REPOSITORY="Zenvoraa/SocializingBot"
 RELEASE_TAG="${RELEASE_TAG_INPUT:-${RELEASE_TAG:-latest}}"
 INSTALL_DIR="${INSTALL_DIR_INPUT:-${INSTALL_DIR:-/opt/datingbot}}"
 APP_NAME="${APP_NAME_INPUT:-${APP_NAME:-${APP_NAME_ENV:-Nexora}}}"
-ACCESS_MODE="${ACCESS_MODE_INPUT:-${ACCESS_MODE:-ip}}"
-PANEL_PORT="${PANEL_PORT_INPUT:-${PANEL_PORT:-443}}"
-DOMAIN_NAME="${DOMAIN_NAME_INPUT:-${DOMAIN_NAME:-}}"
+ACCESS_MODE="${ACCESS_MODE_INPUT:-${ACCESS_MODE:-${ACCESS_MODE_ENV:-ip}}}"
+PANEL_PORT="${PANEL_PORT_INPUT:-${PANEL_PORT:-${PANEL_PORT_ENV:-443}}}"
+USE_LETSENCRYPT="${USE_LETSENCRYPT_INPUT:-${USE_LETSENCRYPT:-${USE_LETSENCRYPT_ENV:-true}}}"
+DOMAIN_NAME="${DOMAIN_NAME_INPUT:-${DOMAIN_NAME:-${DOMAIN_NAME_ENV:-}}}"
 TELEGRAM_BOT_USERNAME="${TELEGRAM_BOT_USERNAME_INPUT:-${TELEGRAM_BOT_USERNAME:-${TELEGRAM_BOT_USERNAME_ENV:-}}}"
 TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN_INPUT:-${TELEGRAM_BOT_TOKEN_ENV:-}}"
 MAIN_OWNER_TELEGRAM_ID="${MAIN_OWNER_TELEGRAM_ID_INPUT:-${MAIN_OWNER_TELEGRAM_ID_ENV:-}}"
@@ -195,6 +202,52 @@ JWT_REFRESH_SECRET="${JWT_REFRESH_SECRET_ENV:-}"
 ENCRYPTION_KEY="${ENCRYPTION_KEY_ENV:-}"
 INTERNAL_SERVICE_SECRET="${INTERNAL_SERVICE_SECRET_ENV:-}"
 TELEGRAM_WEBHOOK_SECRET="${TELEGRAM_WEBHOOK_SECRET_ENV:-}"
+
+if [[ "$DRY_RUN" != true && -r /dev/tty ]]; then
+  if [[ -z "$APP_NAME_INPUT" ]]; then
+    read -r -p "Application name [${APP_NAME:-Nexora}]: " prompted_value </dev/tty || prompted_value=""
+    APP_NAME=${prompted_value:-${APP_NAME:-Nexora}}
+  fi
+  if [[ -z "$PANEL_PORT_INPUT" ]]; then
+    read -r -p "Panel port [${PANEL_PORT:-443}]: " prompted_value </dev/tty || prompted_value=""
+    PANEL_PORT=${prompted_value:-${PANEL_PORT:-443}}
+  fi
+  if [[ -z "$ACCESS_MODE_INPUT" ]]; then
+    if [[ "${ACCESS_MODE,,}" == domain ]]; then
+      read -r -p "Configure a domain? [Y/n]: " prompted_value </dev/tty || prompted_value=""
+      [[ -z "$prompted_value" || "$prompted_value" =~ ^[Yy]$ ]] && ACCESS_MODE=domain || ACCESS_MODE=ip
+    else
+      read -r -p "Configure a domain? [y/N]: " prompted_value </dev/tty || prompted_value=""
+      [[ "$prompted_value" =~ ^[Yy]$ ]] && ACCESS_MODE=domain || ACCESS_MODE=ip
+    fi
+  fi
+  if [[ "${ACCESS_MODE,,}" == domain ]]; then
+    if [[ -z "$DOMAIN_NAME_INPUT" ]]; then
+      read -r -p "Domain name [${DOMAIN_NAME:-}]: " prompted_value </dev/tty || prompted_value=""
+      DOMAIN_NAME=${prompted_value:-${DOMAIN_NAME:-}}
+    fi
+    if [[ -z "$USE_LETSENCRYPT_INPUT" ]]; then
+      read -r -p "Obtain a free Let's Encrypt HTTPS certificate? [Y/n]: " prompted_value </dev/tty || prompted_value=""
+      if [[ -z "$prompted_value" || "$prompted_value" =~ ^[Yy]$ ]]; then
+        USE_LETSENCRYPT=true
+      elif [[ "$prompted_value" =~ ^[Nn]$ ]]; then
+        USE_LETSENCRYPT=false
+      else
+        die "Please answer y or n for the certificate option."
+      fi
+    fi
+  else
+    DOMAIN_NAME=""
+    USE_LETSENCRYPT=false
+  fi
+fi
+
+case "${USE_LETSENCRYPT,,}" in
+  1|yes|y|true) USE_LETSENCRYPT=true ;;
+  0|no|n|false) USE_LETSENCRYPT=false ;;
+  *) die "USE_LETSENCRYPT must be true or false." ;;
+esac
+if [[ "${ACCESS_MODE,,}" != domain ]]; then USE_LETSENCRYPT=false; fi
 
 [[ "$INSTALL_DIR" == /* && "$INSTALL_DIR" != "/" && "$INSTALL_DIR" != *$'\n'* &&
    "$INSTALL_DIR" != */../* && "$INSTALL_DIR" != */.. ]] || die "INSTALL_DIR must be a safe absolute directory path."
@@ -239,6 +292,7 @@ if [[ -z "$MAIN_OWNER_TELEGRAM_ID" ]]; then
 fi
 [[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "Invalid TELEGRAM_BOT_TOKEN format."
 is_valid_owner_chat_id "$MAIN_OWNER_TELEGRAM_ID" || die "Invalid MAIN_OWNER_TELEGRAM_ID: enter a numeric Telegram Chat ID, not a username."
+[[ "$APP_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$ ]] || die "Invalid APP_NAME. Use 1-32 letters, numbers, underscores, or hyphens."
 [[ "$ADMIN_SEED_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "Invalid ADMIN_SEED_EMAIL."
 
 if [[ "$DRY_RUN" != true ]]; then
@@ -321,7 +375,10 @@ for secret in JWT_ACCESS_SECRET JWT_REFRESH_SECRET ENCRYPTION_KEY INTERNAL_SERVI
 done
 
 if [[ "$DRY_RUN" == true ]]; then
-  [[ "$PANEL_PORT" =~ ^[0-9]+$ ]] || die "Invalid PANEL_PORT."
+  [[ "$PANEL_PORT" =~ ^[0-9]{1,5}$ ]] || die "Invalid PANEL_PORT."
+  PANEL_PORT_NUMBER=$((10#$PANEL_PORT))
+  (( PANEL_PORT_NUMBER >= 1 && PANEL_PORT_NUMBER <= 65535 && PANEL_PORT_NUMBER != 80 )) || die "PANEL_PORT must be between 1 and 65535 and cannot be 80 (reserved for HTTP/ACME)."
+  [[ "${ACCESS_MODE,,}" == ip || "${ACCESS_MODE,,}" == domain ]] || die "ACCESS_MODE must be ip or domain."
   if [[ "${ACCESS_MODE,,}" == domain ]]; then
     [[ -n "$DOMAIN_NAME" ]] || die "DOMAIN_NAME is required for domain access."
     [[ "$DOMAIN_NAME" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[A-Za-z]{2,63}$ ]] || die "Invalid DOMAIN_NAME."
@@ -330,7 +387,9 @@ if [[ "$DRY_RUN" == true ]]; then
   log "Repository: $GITHUB_REPOSITORY"
   log "Install directory: $INSTALL_DIR"
   log "Access mode: ${ACCESS_MODE,,}"
+  log "Application name: $APP_NAME"
   log "Panel port: $PANEL_PORT"
+  log "Let's Encrypt: $USE_LETSENCRYPT"
   if [[ "${ACCESS_MODE,,}" == domain ]]; then log "Domain: $DOMAIN_NAME"; fi
   exit 0
 fi
@@ -386,7 +445,10 @@ PUBLIC_IP=$(curl -4fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{
 [[ -n "$PUBLIC_IP" ]] || die "Unable to determine server public IP."
 PANEL_PORT="${PANEL_PORT:-443}"
 ACCESS_MODE="${ACCESS_MODE:-ip}"
-[[ "$PANEL_PORT" =~ ^[0-9]+$ ]] || die "Invalid PANEL_PORT."
+[[ "$PANEL_PORT" =~ ^[0-9]{1,5}$ ]] || die "Invalid PANEL_PORT."
+PANEL_PORT_NUMBER=$((10#$PANEL_PORT))
+(( PANEL_PORT_NUMBER >= 1 && PANEL_PORT_NUMBER <= 65535 && PANEL_PORT_NUMBER != 80 )) || die "PANEL_PORT must be between 1 and 65535 and cannot be 80 (reserved for HTTP/ACME)."
+[[ "${ACCESS_MODE,,}" == ip || "${ACCESS_MODE,,}" == domain ]] || die "ACCESS_MODE must be ip or domain."
 
 PUBLIC_SCHEME=https
 if [[ "${ACCESS_MODE,,}" == domain ]]; then
@@ -395,9 +457,11 @@ if [[ "${ACCESS_MODE,,}" == domain ]]; then
   DOMAIN_IP=$(getent ahostsv4 "$DOMAIN_NAME" | awk 'NR==1 {print $1}')
   [[ -n "$DOMAIN_IP" ]] || die "DNS lookup failed for $DOMAIN_NAME."
   [[ "$DOMAIN_IP" == "$PUBLIC_IP" ]] || die "DNS $DOMAIN_NAME resolves to $DOMAIN_IP; expected $PUBLIC_IP."
+  if [[ "$USE_LETSENCRYPT" == true ]]; then PUBLIC_SCHEME=https; else PUBLIC_SCHEME=http; fi
 else
   ACCESS_MODE=ip
   DOMAIN_NAME=""
+  USE_LETSENCRYPT=false
 fi
 
 mkdir -p "$INSTALL_DIR"
@@ -445,6 +509,10 @@ set_env_value() {
 set_env_value NODE_ENV production
 set_env_value PORT 4000
 set_env_value APP_NAME "$APP_NAME"
+set_env_value PANEL_PORT "$PANEL_PORT"
+set_env_value ACCESS_MODE "$ACCESS_MODE"
+set_env_value DOMAIN_NAME "$DOMAIN_NAME"
+set_env_value USE_LETSENCRYPT "$USE_LETSENCRYPT"
 set_env_value APP_URL "$PUBLIC_SCHEME://${DOMAIN_NAME:-$PUBLIC_IP}:$PANEL_PORT"
 set_env_value ADMIN_URL "$PUBLIC_SCHEME://${DOMAIN_NAME:-$PUBLIC_IP}:$PANEL_PORT"
 set_env_value MONGODB_URI 'mongodb://mongodb:27017/datingbot?replicaSet=rs0'
@@ -478,9 +546,10 @@ cat > datingbot.conf <<EOF
 GITHUB_REPOSITORY=Zenvoraa/SocializingBot
 RELEASE_TAG=$RELEASE_TAG
 INSTALL_DIR=$INSTALL_DIR
-APP_NAME=$APP_NAME
+APP_NAME="$APP_NAME"
 ACCESS_MODE=$ACCESS_MODE
 PANEL_PORT=$PANEL_PORT
+USE_LETSENCRYPT=$USE_LETSENCRYPT
 DOMAIN_NAME=$DOMAIN_NAME
 TELEGRAM_BOT_USERNAME=$TELEGRAM_BOT_USERNAME
 TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN
@@ -491,7 +560,8 @@ chmod 600 datingbot.conf
 
 mkdir -p certbot/www certbot/conf nginx
 if [[ "$ACCESS_MODE" == domain ]]; then
-  cat > nginx/server.conf <<EOF
+  if [[ "$USE_LETSENCRYPT" == true ]]; then
+    cat > nginx/server.conf <<EOF
 server {
     listen 80;
     server_name $DOMAIN_NAME;
@@ -499,6 +569,21 @@ server {
     location / { proxy_pass http://admin:3000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
 }
 EOF
+  else
+    cat > nginx/server.conf <<EOF
+server {
+    listen 80;
+    listen $PANEL_PORT;
+    server_name $DOMAIN_NAME;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location /api/v1/ { proxy_pass http://backend:4000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; }
+    location /telegram/webhook { proxy_pass http://backend:4000/telegram/webhook; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
+    location /uploads/ { proxy_pass http://backend:4000/uploads/; }
+    location /socket.io/ { proxy_pass http://backend:4000/socket.io/; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection "upgrade"; }
+    location / { proxy_pass http://admin:3000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
+}
+EOF
+  fi
 else
   openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=$PUBLIC_IP" -keyout certbot/conf/selfsigned.key -out certbot/conf/selfsigned.crt >/dev/null 2>&1
   cat > nginx/server.conf <<EOF
@@ -525,9 +610,6 @@ fi
 cat > docker-compose.override.yml <<EOF
 services:
   nginx:
-    ports:
-      - "80:80"
-      - "$PANEL_PORT:$PANEL_PORT"
     volumes:
       - ./nginx/server.conf:/etc/nginx/conf.d/default.conf:ro
       - ./certbot/www:/var/www/certbot:ro
@@ -588,7 +670,7 @@ record_compose_storage
 
 docker exec nexora-mongodb mongosh --quiet --eval 'try { rs.status().ok } catch (e) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongodb:27017"}]}) }' >/dev/null 2>&1 || true
 
-if [[ "$ACCESS_MODE" == domain ]]; then
+if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
   sleep 5
   docker compose -f docker-compose.prod.yml -f docker-compose.override.yml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot --agree-tos --register-unsafely-without-email --no-eff-email -d "$DOMAIN_NAME" || die "Let's Encrypt certificate issuance failed."
   cat > nginx/server.conf <<EOF
