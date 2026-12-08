@@ -740,7 +740,7 @@ service_summary() {
   container_id=$(docker compose -f docker-compose.prod.yml -f docker-compose.override.yml ps -q "$service" 2>/dev/null || true)
   if [[ -z "$container_id" ]]; then
     INSTALLATION_SERVICES_OK=false
-    printf '  %-18s %s\n' "$service" "MISSING"
+    SERVICE_STATUS_OUTPUT+=$(printf '  %-18s %s\n' "$service" "MISSING")
     return
   fi
 
@@ -757,8 +757,16 @@ service_summary() {
   else
     display="RUNNING"
   fi
-  printf '  %-18s %s\n' "$service" "$display"
+  SERVICE_STATUS_OUTPUT+=$(printf '  %-18s %s\n' "$service" "$display")
 }
+
+SERVICE_STATUS_OUTPUT=""
+service_summary nginx
+service_summary admin
+service_summary backend
+service_summary mongodb
+service_summary redis
+service_summary certbot
 
 PANEL_HOST="${DOMAIN_NAME:-$PUBLIC_IP}"
 PANEL_URL="$PUBLIC_SCHEME://$PANEL_HOST:$PANEL_PORT"
@@ -827,12 +835,7 @@ printf '  SSL Certificate     : %s\n' "$CERT_STATUS"
 printf '  SSL Expiration      : %s\n' "$CERT_EXPIRY"
 printf '\n'
 printf '  Docker Services:\n'
-service_summary nginx
-service_summary admin
-service_summary backend
-service_summary mongodb
-service_summary redis
-service_summary certbot
+printf '%s\n' "$SERVICE_STATUS_OUTPUT"
 printf '\n'
 printf '  Install Directory   : %s\n' "$INSTALL_DIR"
 printf '  Admin Credentials   : %s/.admin-credentials\n' "$INSTALL_DIR"
