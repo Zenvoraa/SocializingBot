@@ -89,7 +89,7 @@ uploads/                 فایل‌های آپلودی و تصاویر هدیه
 پس از انتشار پروژه، سرویس‌ها را روی سرور Ubuntu اجرا کنید:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zenvoraa/REPOSITORY/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 ```
 
 قبل از انتشار مخزن، `USERNAME` و `REPOSITORY` را با نام واقعی حساب و مخزن GitHub جایگزین کنید.
