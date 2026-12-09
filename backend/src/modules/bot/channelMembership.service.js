@@ -72,8 +72,11 @@ async function verifyChannel({ chatId, joinUrl = '' }, telegram = null) {
 
 async function checkMembership({ telegram = null, telegramId }) {
   const config = await getRequiredChannels();
-  if (!config.enabled || config.channels.length === 0) {
+  if (!config.enabled) {
     return { enabled: false, allowed: true, missingChannels: [] };
+  }
+  if (config.channels.length === 0) {
+    return { enabled: true, allowed: false, unavailable: true, missingChannels: [] };
   }
 
   const api = getTelegram(telegram);
