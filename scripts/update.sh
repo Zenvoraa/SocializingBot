@@ -126,7 +126,6 @@ fi
 record_manifest_resources
 
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml exec -T backend npm run migrate:multi-admin
-docker compose -f docker-compose.prod.yml -f docker-compose.override.yml exec -T backend npm run migrate:clear-profile-photos
 
 PANEL_PORT=443
 if [[ -f "$INSTALL_DIR/datingbot.conf" ]]; then
