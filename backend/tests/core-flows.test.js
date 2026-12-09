@@ -104,6 +104,8 @@ test('Smart matchmaking, private messaging, privacy protection, and blocking wor
   assert.equal(publicBob.username, undefined);
   assert.equal(publicBob.telegramId, undefined);
   assert.equal(publicBob.displayName, 'User bob-1');
+  assert.equal(publicBob.photos.length, 1);
+  assert.equal(publicBob.photos[0].fileId, 'photo-bob-1');
 
   const smart = await matchingService.getSmartMatches(alice._id);
   assert.equal(smart.length, 1);

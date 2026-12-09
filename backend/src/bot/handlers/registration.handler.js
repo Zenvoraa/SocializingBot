@@ -77,6 +77,28 @@ async function promptNextRegistrationStep(ctx) {
   return showMainMenu(ctx);
 }
 
+async function completeRegistration(ctx, photoFileId = null) {
+  const draft = ctx.session.regDraft || {};
+  await profilesService.upsertProfile(ctx.state.dbUser._id, {
+    displayName: draft.displayName,
+    gender: draft.gender,
+    preferredGender: draft.preferredGender,
+    age: draft.age,
+    preferredAgeMin: draft.preferredAgeMin,
+    preferredAgeMax: draft.preferredAgeMax,
+    city: draft.city,
+    bio: draft.bio,
+    interests: draft.interests,
+    photos: photoFileId ? [{ fileId: photoFileId, isPrimary: true }] : [],
+  });
+
+  const refreshed = await usersService.registerOrFetchTelegramUser({ telegramId: ctx.from.id });
+  ctx.state.dbUser = refreshed.user;
+  ctx.session.regDraft = null;
+  ctx.session.awaitingInput = null;
+  await ctx.reply(t(ctx, 'profile_completed'), { parse_mode: 'HTML', ...mainMenuKeyboard(ctx) });
+}
+
 function registerRegistrationHandlers(bot) {
   bot.start(async (ctx) => {
     const startPayload = ctx.startPayload || '';
@@ -117,7 +139,7 @@ function registerRegistrationHandlers(bot) {
   bot.action('reg:privacy_info', async (ctx) => {
     await safeAnswerCb(ctx);
     return ctx.reply(
-      '🔒 <b>Privacy & Safety</b>\n\n• Only verified adults (18+) can access dating features.\n• Your Telegram username & phone number are never disclosed.\n• You can pause visibility or delete your account in Settings.',
+      '🔒 <b>Privacy & Safety</b>\n\n• Only verified adults (18+) can access dating features.\n• Your Telegram username & phone number are never disclosed.\n• Optional profile photos are hosted by Telegram and may be shown to eligible members viewing your profile.\n• You can pause visibility or delete your account in Settings.',
       { parse_mode: 'HTML', ...Markup.inlineKeyboard([[Markup.button.callback(t(ctx, 'accept_terms'), 'reg:accept_terms')]]) }
     );
   });
@@ -128,6 +150,12 @@ function registerRegistrationHandlers(bot) {
     ctx.state.dbUser = updated;
     ctx.session.regDraft = ctx.session.regDraft || {};
     return promptNextRegistrationStep(ctx);
+  });
+
+  bot.action('reg:photo:skip', async (ctx) => {
+    await safeAnswerCb(ctx);
+    if (ctx.session.awaitingInput !== 'reg:photo') return;
+    await completeRegistration(ctx);
   });
 
   bot.action(/^reg:gender:(male|female|non_binary)$/, async (ctx) => {
@@ -150,6 +178,17 @@ async function handleRegistrationTextOrMedia(ctx) {
   if (!step || !step.startsWith('reg:')) return false;
   const text = ctx.message?.text?.trim() || '';
   ctx.session.regDraft = ctx.session.regDraft || {};
+
+  if (step === 'reg:photo') {
+    const photos = ctx.message?.photo;
+    if (!Array.isArray(photos) || photos.length === 0) {
+      await ctx.reply('Please send a photo or tap “Skip photo” to continue.');
+      return true;
+    }
+    const largest = photos[photos.length - 1];
+    await completeRegistration(ctx, largest.file_id);
+    return true;
+  }
 
   if (step === 'reg:birth_year') {
     const year = Number.parseInt(text, 10);
@@ -238,24 +277,16 @@ async function handleRegistrationTextOrMedia(ctx) {
     }
 
     const draft = ctx.session.regDraft;
-    await profilesService.upsertProfile(ctx.state.dbUser._id, {
-      displayName: draft.displayName,
-      gender: draft.gender,
-      preferredGender: draft.preferredGender,
-      age: draft.age,
-      preferredAgeMin: minAge,
-      preferredAgeMax: maxAge,
-      city: draft.city,
-      bio: draft.bio,
-      interests: draft.interests,
-      photos: [],
-    });
-
-    const refreshed = await usersService.registerOrFetchTelegramUser({ telegramId: ctx.from.id });
-    ctx.state.dbUser = refreshed.user;
-    ctx.session.regDraft = null;
-    ctx.session.awaitingInput = null;
-    await ctx.reply(t(ctx, 'profile_completed'), { parse_mode: 'HTML', ...mainMenuKeyboard(ctx) });
+    draft.preferredAgeMin = minAge;
+    draft.preferredAgeMax = maxAge;
+    ctx.session.awaitingInput = 'reg:photo';
+    await ctx.reply(
+      '📸 <b>Profile photo (optional)</b>\n\nSend one photo to show on your profile. It may be visible to other eligible members who view your profile. Your photo is kept by Telegram; this bot stores only Telegram’s file reference.\n\nIf you do not want to add a photo, tap Skip.',
+      {
+        parse_mode: 'HTML',
+        ...Markup.inlineKeyboard([[Markup.button.callback('⏭️ Skip photo', 'reg:photo:skip')]]),
+      }
+    );
     return true;
   }
 

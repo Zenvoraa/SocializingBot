@@ -151,14 +151,17 @@ test('Telegram bot registration wizard gates unverified users and completes onbo
   await bot.handleUpdate(buildCallbackUpdate(seq++, tgId, 'reg:pref_gender:male'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, '29'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'Vienna'));
-  await bot.handleUpdate(buildPhotoUpdate(seq++, tgId, 'placeholder_photo_aria'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'Love architecture, coffee, and weekend hikes.'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'coffee, travel, music'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, '24-36'));
+  await bot.handleUpdate(buildPhotoUpdate(seq++, tgId, 'telegram_photo_aria'));
 
   const dbUser = await User.findOne({ telegramId: String(tgId) });
   assert.ok(dbUser);
   assert.equal(dbUser.isEligibleForDating(), true);
+  const ownProfile = await profilesService.getOwnProfile(dbUser._id);
+  assert.equal(ownProfile.profile.photos.length, 1);
+  assert.equal(ownProfile.profile.photos[0].fileId, 'telegram_photo_aria');
   assert.ok(sentMessages.some((m) => String(m.payload.text).includes('Profile completed!')));
 });
 
@@ -179,7 +182,7 @@ test('Telegram bot flows: wallet, manual payment, VIP, gifts, daily reward, disc
     city: 'Vienna',
     bio: 'Musician and traveler.',
     interests: ['music', 'travel'],
-    photos: [{ fileId: 'placeholder_liam', isPrimary: true }],
+    photos: [{ fileId: 'telegram_liam_photo', isPrimary: true }],
   });
 
   // Create main verified bot user
@@ -226,6 +229,7 @@ test('Telegram bot flows: wallet, manual payment, VIP, gifts, daily reward, disc
   // Discovery + like + mutual match + send gift
   await bot.handleUpdate(buildCallbackUpdate(seq++, mainTgId, 'menu:discover'));
   assert.ok(sentMessages.some((m) => String(m.payload.text || m.payload.caption).includes('Liam')));
+  assert.ok(sentMessages.some((m) => m.method === 'sendPhoto' && m.payload.photo === 'telegram_liam_photo'));
 
   await bot.handleUpdate(buildCallbackUpdate(seq++, mainTgId, `disc:act:like:${partner._id}`));
   await bot.handleUpdate(buildCallbackUpdate(seq++, 550022, `disc:act:like:${mainUser._id}`));

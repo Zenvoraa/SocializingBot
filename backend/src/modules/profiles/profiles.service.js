@@ -51,7 +51,9 @@ function sanitizePublicProfile(profile, user) {
     country: showCity ? profile.country : null,
     bio: profile.bio,
     interests: profile.interests,
-    photos: [],
+    photos: Array.isArray(profile.photos)
+      ? profile.photos.slice(0, 1).filter((photo) => photo?.fileId).map((photo) => ({ fileId: photo.fileId }))
+      : [],
     isVip: Boolean(user?.isVip),
     isOnline: hideOnline ? null : Boolean(user?.isOnline),
     lastActiveAt: hideOnline ? null : user?.lastActiveAt,
@@ -82,7 +84,15 @@ async function upsertProfile(userId, payload) {
     userId,
   };
 
-  merged.photos = [];
+  const requestedPhotos = Object.prototype.hasOwnProperty.call(payload, 'photos')
+    ? payload.photos
+    : existing?.photos;
+  merged.photos = Array.isArray(requestedPhotos)
+    ? requestedPhotos.slice(0, 1).filter((photo) => photo?.fileId).map((photo) => ({
+        fileId: String(photo.fileId).trim(),
+        isPrimary: true,
+      }))
+    : [];
 
   merged.completionPercentage = calculateCompletionPercentage(merged);
 

@@ -30,6 +30,7 @@ async function showOwnProfile(ctx) {
 
   const keyboard = Markup.inlineKeyboard([
     [Markup.button.callback('✏️ Edit Name', 'prof:edit:name')],
+    [Markup.button.callback('📸 Change Profile Photo', 'prof:edit:photo')],
     [
       Markup.button.callback('📝 Edit Bio', 'prof:edit:bio'),
       Markup.button.callback('📍 Change City', 'prof:edit:city'),
@@ -56,6 +57,7 @@ async function showOwnProfile(ctx) {
 function registerProfileHandlers(bot) {
   bot.action('menu:profile', async (ctx) => {
     await safeAnswerCb(ctx);
+    ctx.session.awaitingInput = null;
     return showOwnProfile(ctx);
   });
 
@@ -70,6 +72,28 @@ function registerProfileHandlers(bot) {
       interests: '🎯 Send your updated <b>interests</b> separated by commas:',
     };
     return ctx.reply(prompts[field], { parse_mode: 'HTML', ...backToMenuKeyboard('❌ Cancel') });
+  });
+
+  bot.action('prof:edit:photo', async (ctx) => {
+    await safeAnswerCb(ctx);
+    ctx.session.awaitingInput = 'prof:photo';
+    return ctx.reply(
+      '📸 Send one new profile photo. It will be shown to eligible members viewing your profile.',
+      {
+        ...Markup.inlineKeyboard([
+          [Markup.button.callback('🗑️ Remove current photo', 'prof:photo:remove')],
+          [Markup.button.callback('❌ Cancel', 'menu:profile')],
+        ]),
+      }
+    );
+  });
+
+  bot.action('prof:photo:remove', async (ctx) => {
+    await safeAnswerCb(ctx);
+    await profilesService.upsertProfile(ctx.state.dbUser._id, { photos: [] });
+    ctx.session.awaitingInput = null;
+    await ctx.reply('✅ Profile photo removed.');
+    return showOwnProfile(ctx);
   });
 
   bot.action('prof:edit:prefs', async (ctx) => {
@@ -160,7 +184,17 @@ async function handleProfileTextOrMedia(ctx) {
   };
   const text = ctx.message?.text?.trim() || '';
 
-  if (step === 'prof:name') {
+  if (step === 'prof:photo') {
+    const photos = ctx.message?.photo;
+    if (!Array.isArray(photos) || photos.length === 0) {
+      await ctx.reply('❌ Please send an image photo.');
+      return true;
+    }
+    const largest = photos[photos.length - 1];
+    await profilesService.upsertProfile(ctx.state.dbUser._id, {
+      photos: [{ fileId: largest.file_id, isPrimary: true }],
+    });
+  } else if (step === 'prof:name') {
     await profilesService.upsertProfile(ctx.state.dbUser._id, {
       ...basePayload,
       displayName: text,
