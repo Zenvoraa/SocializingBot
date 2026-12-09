@@ -17,7 +17,7 @@ import {
   ShieldAlert,
   BarChart3,
   Settings,
-  RadioTower,
+  Radio,
   LogOut,
   Menu,
   X,
@@ -36,7 +36,7 @@ const NAV_ITEMS = [
   { label: 'Referrals', href: '/referrals', icon: Share2, roles: null },
   { label: 'Moderation', href: '/moderation', icon: ShieldAlert, roles: ['super_admin', 'admin', 'moderator'] },
   { label: 'Analytics', href: '/analytics', icon: BarChart3, roles: ['super_admin', 'admin', 'finance_manager'] },
-  { label: 'Required Channels', href: '/channels', icon: RadioTower, roles: ['super_admin', 'admin'] },
+  { label: 'Required Channels', href: '/channels', icon: Radio, roles: ['super_admin', 'admin'] },
   { label: 'Settings & RBAC', href: '/settings', icon: Settings, roles: ['super_admin', 'admin'] },
 ];
 
