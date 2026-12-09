@@ -139,7 +139,7 @@ function registerRegistrationHandlers(bot) {
   bot.action('reg:privacy_info', async (ctx) => {
     await safeAnswerCb(ctx);
     return ctx.reply(
-      '🔒 <b>Privacy & Safety</b>\n\n• Only verified adults (18+) can access dating features.\n• Your Telegram username & phone number are never disclosed.\n• You can pause visibility or delete your account in Settings.',
+      '🔒 <b>Privacy & Safety</b>\n\n• Only verified adults (18+) can access dating features.\n• Your Telegram username & phone number are never disclosed.\n• Optional profile photos are hosted by Telegram and may be shown to eligible members viewing your profile.\n• You can pause visibility or delete your account in Settings.',
       { parse_mode: 'HTML', ...Markup.inlineKeyboard([[Markup.button.callback(t(ctx, 'accept_terms'), 'reg:accept_terms')]]) }
     );
   });
