@@ -283,6 +283,36 @@ const faBotText = {
   'Please send a receipt photo/document or tap Submit Without Photo.': 'لطفاً عکس یا فایل رسید را ارسال کنید یا گزینه ثبت بدون عکس را انتخاب کنید.',
   'Your wallet will be credited once an administrator verifies your bank transfer.': 'پس از تأیید واریز بانکی توسط مدیر، کیف پول شما شارژ خواهد شد.',
 
+
+  'Try Random Chat': 'گفتگوی تصادفی را امتحان کنید',
+  'Keep Discovering': 'ادامه جستجو',
+  'Conversations': 'گفتگوها',
+  'Edit Interests': 'ویرایش علایق',
+  'Pause Visibility': 'توقف نمایش پروفایل',
+  'Resume Visibility': 'فعال‌سازی دوباره نمایش پروفایل',
+  'Yes, Delete My Account': 'بله، حساب من حذف شود',
+  'Open Private Chat': 'باز کردن گفتگوی خصوصی',
+  'Accept Connection': 'پذیرفتن درخواست ارتباط',
+  'Subscription History': 'تاریخچه اشتراک',
+  'Manual Recharge': 'شارژ دستی',
+  'Payment Status': 'وضعیت پرداخت',
+  'Buy with Fiat Balance': 'خرید با موجودی ریالی',
+  'Back to Store': 'بازگشت به فروشگاه',
+  'You do not have administrator access.': 'شما دسترسی ادمین ندارید.',
+  'User Management': 'مدیریت کاربران',
+  'Reports & Moderation': 'گزارش‌ها و نظارت',
+  'Admin Management': 'مدیریت ادمین‌ها',
+  'Enter the new administrator numeric Telegram ID:': 'شناسه عددی تلگرام ادمین جدید را وارد کنید:',
+  'No additional administrators exist.': 'ادمین دیگری ثبت نشده است.',
+  'Select an administrator to remove:': 'ادمینی را که می‌خواهید حذف کنید انتخاب کنید:',
+  'Administrator not found.': 'ادمین پیدا نشد.',
+  'Are you sure? Administrator access will be revoked.': 'آیا مطمئن هستید؟ دسترسی ادمین لغو خواهد شد.',
+  'Confirm Removal': 'تأیید حذف',
+  'Admin access revoked.': 'دسترسی ادمین لغو شد.',
+  'User management is available in the main website admin panel.': 'مدیریت کاربران از پنل مدیریت وب‌سایت در دسترس است.',
+  'Reports and moderation are available in the main website admin panel.': 'گزارش‌ها و نظارت از پنل مدیریت وب‌سایت در دسترس هستند.',
+  'Admin Added Successfully': 'ادمین با موفقیت اضافه شد',
+
 };
 
 function translateBotText(languageCode, text) {
