@@ -182,7 +182,7 @@ test('Telegram bot flows: wallet, manual payment, VIP, gifts, daily reward, disc
     city: 'Vienna',
     bio: 'Musician and traveler.',
     interests: ['music', 'travel'],
-    photos: [{ fileId: 'placeholder_liam', isPrimary: true }],
+    photos: [{ fileId: 'telegram_liam_photo', isPrimary: true }],
   });
 
   // Create main verified bot user
@@ -229,7 +229,7 @@ test('Telegram bot flows: wallet, manual payment, VIP, gifts, daily reward, disc
   // Discovery + like + mutual match + send gift
   await bot.handleUpdate(buildCallbackUpdate(seq++, mainTgId, 'menu:discover'));
   assert.ok(sentMessages.some((m) => String(m.payload.text || m.payload.caption).includes('Liam')));
-  assert.ok(sentMessages.some((m) => m.method === 'sendPhoto' && m.payload.photo === 'placeholder_liam'));
+  assert.ok(sentMessages.some((m) => m.method === 'sendPhoto' && m.payload.photo === 'telegram_liam_photo'));
 
   await bot.handleUpdate(buildCallbackUpdate(seq++, mainTgId, `disc:act:like:${partner._id}`));
   await bot.handleUpdate(buildCallbackUpdate(seq++, 550022, `disc:act:like:${mainUser._id}`));
