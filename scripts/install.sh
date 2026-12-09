@@ -890,7 +890,7 @@ fi
 if [[ "$ACCESS_MODE" == ip ]]; then
   CERT_STATUS="SELF-SIGNED"
   CERT_FILE="$INSTALL_DIR/certbot/conf/selfsigned.crt"
-elif [[ "$USE_LETSENCRYPT" == true ]]; then
+elif [[ "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
   if [[ -s "$CERT_FILE" ]] && openssl x509 -in "$CERT_FILE" -noout >/dev/null 2>&1; then
     CERT_STATUS="ACTIVE (Let's Encrypt)"
     CERT_END_DATE=$(openssl x509 -in "$CERT_FILE" -noout -enddate | cut -d= -f2-)
