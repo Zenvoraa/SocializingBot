@@ -863,7 +863,11 @@ if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
   fi
 fi
 
-PANEL_HOST="\${DOMAIN_NAME:-$PUBLIC_IP}"
+if [[ "$ACCESS_MODE" == domain ]]; then
+  PANEL_HOST="$DOMAIN_NAME"
+else
+  PANEL_HOST="$PUBLIC_IP"
+fi
 PANEL_URL="$PUBLIC_SCHEME://$PANEL_HOST:$PANEL_PORT"
 
 if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
@@ -901,12 +905,25 @@ elif [[ "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
   fi
 fi
 
-PANEL_HTTP_STATUS="UNVERIFIED"
-if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
-  PANEL_HTTP_STATUS=$(curl -kfsS -o /dev/null -w '%{http_code}' --resolve "$DOMAIN_NAME:$PANEL_PORT:127.0.0.1" "$PANEL_URL/login" 2>/dev/null || printf 'FAILED')
-else
-  PANEL_HTTP_STATUS=$(curl -kfsS -o /dev/null -w '%{http_code}' "$PANEL_URL/login" 2>/dev/null || printf 'FAILED')
-fi
+PANEL_HTTP_STATUS="000"
+for attempt in {1..15}; do
+  if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
+    PANEL_HTTP_STATUS=$(curl -kfsS --connect-timeout 3 --max-time 8 -o /dev/null -w '%{http_code}' \
+      --resolve "$DOMAIN_NAME:$PANEL_PORT:127.0.0.1" "$PANEL_URL/login" 2>/dev/null || true)
+  else
+    PANEL_HTTP_STATUS=$(curl -kfsS --connect-timeout 3 --max-time 8 -o /dev/null -w '%{http_code}' \
+      "$PANEL_URL/login" 2>/dev/null || true)
+  fi
+
+  if [[ "$PANEL_HTTP_STATUS" =~ ^2[0-9][0-9]$ ]]; then
+    break
+  fi
+
+  if [[ "$attempt" -lt 15 ]]; then
+    sleep 2
+  fi
+done
+
 if [[ ! "$PANEL_HTTP_STATUS" =~ ^2[0-9][0-9]$ ]]; then
   INSTALLATION_SERVICES_OK=false
 fi
