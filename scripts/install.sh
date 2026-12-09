@@ -195,7 +195,7 @@ DOMAIN_NAME="${DOMAIN_NAME_INPUT:-${DOMAIN_NAME:-${DOMAIN_NAME_ENV:-}}}"
 TELEGRAM_BOT_USERNAME="${TELEGRAM_BOT_USERNAME_INPUT:-${TELEGRAM_BOT_USERNAME:-${TELEGRAM_BOT_USERNAME_ENV:-}}}"
 TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN_INPUT:-${TELEGRAM_BOT_TOKEN_ENV:-}}"
 MAIN_OWNER_TELEGRAM_ID="${MAIN_OWNER_TELEGRAM_ID_INPUT:-${MAIN_OWNER_TELEGRAM_ID_ENV:-}}"
-ADMIN_SEED_EMAIL="${ADMIN_SEED_EMAIL_INPUT:-${ADMIN_SEED_EMAIL:-${ADMIN_SEED_EMAIL_ENV:-admin@example.com}}}"
+ADMIN_SEED_EMAIL="${ADMIN_SEED_EMAIL_INPUT:-${ADMIN_SEED_EMAIL:-${ADMIN_SEED_EMAIL_ENV:-}}}"
 ADMIN_SEED_PASSWORD="${ADMIN_SEED_PASSWORD_INPUT:-${ADMIN_SEED_PASSWORD_ENV:-}}"
 JWT_ACCESS_SECRET="${JWT_ACCESS_SECRET_ENV:-}"
 JWT_REFRESH_SECRET="${JWT_REFRESH_SECRET_ENV:-}"
@@ -239,6 +239,27 @@ if [[ "$DRY_RUN" != true && -r /dev/tty ]]; then
   else
     DOMAIN_NAME=""
     USE_LETSENCRYPT=false
+  fi
+
+  if [[ -z "$ADMIN_SEED_EMAIL_INPUT" && -z "${ADMIN_SEED_EMAIL_ENV:-}" ]]; then
+    read -r -p "Admin login email [press Enter to generate]: " prompted_value </dev/tty || prompted_value=""
+    if [[ -n "$prompted_value" ]]; then
+      ADMIN_SEED_EMAIL=$prompted_value
+    else
+      ADMIN_SEED_EMAIL="admin-$(openssl rand -hex 4)@example.com"
+      log "Generated admin login email."
+    fi
+  fi
+
+  if [[ -z "$ADMIN_SEED_PASSWORD_INPUT" && -z "${ADMIN_SEED_PASSWORD_ENV:-}" ]]; then
+    read -r -s -p "Admin panel password [press Enter to generate]: " prompted_value </dev/tty || prompted_value=""
+    printf "\n"
+    if [[ -n "$prompted_value" ]]; then
+      ADMIN_SEED_PASSWORD=$prompted_value
+    else
+      ADMIN_SEED_PASSWORD=""
+      log "A secure random admin password will be generated."
+    fi
   fi
 fi
 
@@ -294,6 +315,9 @@ fi
 is_valid_owner_chat_id "$MAIN_OWNER_TELEGRAM_ID" || die "Invalid MAIN_OWNER_TELEGRAM_ID: enter a numeric Telegram Chat ID, not a username."
 [[ "$APP_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$ ]] || die "Invalid APP_NAME. Use 1-32 letters, numbers, underscores, or hyphens."
 [[ "$ADMIN_SEED_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "Invalid ADMIN_SEED_EMAIL."
+if [[ -n "$ADMIN_SEED_PASSWORD_INPUT" && ${#ADMIN_SEED_PASSWORD_INPUT} -lt 12 ]]; then
+  die "ADMIN_SEED_PASSWORD must be at least 12 characters."
+fi
 
 if [[ "$DRY_RUN" != true ]]; then
   [[ ! -L "$MANIFEST_DIR" && ! -L "$MANIFEST_FILE" ]] || die "The DatingBot ownership manifest path must not be a symbolic link."
@@ -355,11 +379,11 @@ if [[ -z "$ADMIN_SEED_PASSWORD" || "$ADMIN_SEED_PASSWORD" == replace_with_* ]]; 
 fi
 if [[ -z "$ADMIN_SEED_PASSWORD" || ${#ADMIN_SEED_PASSWORD} -lt 12 ]]; then
   ADMIN_SEED_PASSWORD=$(openssl rand -base64 24 | tr -d '\n')
-  if [[ "$DRY_RUN" != true ]]; then
-    mkdir -p "$INSTALL_DIR"
-    printf 'ADMIN_SEED_EMAIL=%s\nADMIN_SEED_PASSWORD=%s\n' "$ADMIN_SEED_EMAIL" "$ADMIN_SEED_PASSWORD" > "$INSTALL_DIR/.admin-credentials"
-    chmod 600 "$INSTALL_DIR/.admin-credentials"
-  fi
+fi
+if [[ "$DRY_RUN" != true ]]; then
+  mkdir -p "$INSTALL_DIR"
+  printf 'ADMIN_SEED_EMAIL=%s\nADMIN_SEED_PASSWORD=%s\n' "$ADMIN_SEED_EMAIL" "$ADMIN_SEED_PASSWORD" > "$INSTALL_DIR/.admin-credentials"
+  chmod 600 "$INSTALL_DIR/.admin-credentials"
 fi
 
 JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-$(openssl rand -hex 32)}
