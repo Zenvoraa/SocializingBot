@@ -229,6 +229,7 @@ test('Telegram bot flows: wallet, manual payment, VIP, gifts, daily reward, disc
   // Discovery + like + mutual match + send gift
   await bot.handleUpdate(buildCallbackUpdate(seq++, mainTgId, 'menu:discover'));
   assert.ok(sentMessages.some((m) => String(m.payload.text || m.payload.caption).includes('Liam')));
+  assert.ok(sentMessages.some((m) => m.method === 'sendPhoto' && m.payload.photo === 'placeholder_liam'));
 
   await bot.handleUpdate(buildCallbackUpdate(seq++, mainTgId, `disc:act:like:${partner._id}`));
   await bot.handleUpdate(buildCallbackUpdate(seq++, 550022, `disc:act:like:${mainUser._id}`));
