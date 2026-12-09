@@ -6,7 +6,8 @@ CHECK_OWNER_ID=""
 if [[ "${1:-}" == "--menu" ]]; then
   if [[ ${EUID:-$(id -u)} -ne 0 ]]; then exec sudo bash "$0" --menu; fi
   if [[ -f /opt/datingbot/scripts/manage.sh ]]; then exec bash /opt/datingbot/scripts/manage.sh; fi
-  die "DatingBot is not installed yet. Run this installer without --menu first."
+  printf '%s\n' "[Nexora] The project is not installed yet. Run the installer without --menu first." >&2
+  exit 1
 fi
 for arg in "$@"; do
   if [[ "$arg" == "--dry-run" ]]; then DRY_RUN=true; fi
@@ -556,6 +557,27 @@ fi
 if [[ -d "$INSTALL_DIR/scripts" ]]; then
   find "$INSTALL_DIR/scripts" -maxdepth 1 -type f -name '*.sh' -exec chmod 750 {} +
 fi
+
+# Register global management commands without overwriting unrelated files.
+for manager_command in nexora datingbot; do
+  manager_link="/usr/local/bin/$manager_command"
+  manager_target="$INSTALL_DIR/scripts/manage.sh"
+  if [[ -f "$manager_target" ]]; then
+    if [[ -L "$manager_link" ]]; then
+      current_target=$(readlink "$manager_link" 2>/dev/null || true)
+      if [[ "$current_target" == "$manager_target" ]]; then
+        ln -sfn "$manager_target" "$manager_link"
+      else
+        warn "Preserving existing $manager_link because it points to another target."
+      fi
+    elif [[ -e "$manager_link" ]]; then
+      warn "Preserving existing $manager_link because it is not a symbolic link."
+    else
+      ln -s "$manager_target" "$manager_link"
+      log "Registered management command: $manager_command"
+    fi
+  fi
+done
 
 touch .env
 set_env_value() {
