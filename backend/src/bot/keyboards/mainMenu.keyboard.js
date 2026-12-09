@@ -34,6 +34,9 @@ function mainMenuKeyboard(ctxOrLanguage) {
     ],
     [
       Markup.button.callback(t(lang, 'settings'), 'menu:settings'),
+      Markup.button.callback(t(lang, 'support'), 'menu:support'),
+    ],
+    [
       Markup.button.callback(t(lang, 'help'), 'menu:help'),
     ],
   ];
