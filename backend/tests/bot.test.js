@@ -151,14 +151,17 @@ test('Telegram bot registration wizard gates unverified users and completes onbo
   await bot.handleUpdate(buildCallbackUpdate(seq++, tgId, 'reg:pref_gender:male'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, '29'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'Vienna'));
-  await bot.handleUpdate(buildPhotoUpdate(seq++, tgId, 'placeholder_photo_aria'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'Love architecture, coffee, and weekend hikes.'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'coffee, travel, music'));
   await bot.handleUpdate(buildTextUpdate(seq++, tgId, '24-36'));
+  await bot.handleUpdate(buildPhotoUpdate(seq++, tgId, 'telegram_photo_aria'));
 
   const dbUser = await User.findOne({ telegramId: String(tgId) });
   assert.ok(dbUser);
   assert.equal(dbUser.isEligibleForDating(), true);
+  const ownProfile = await profilesService.getOwnProfile(dbUser._id);
+  assert.equal(ownProfile.profile.photos.length, 1);
+  assert.equal(ownProfile.profile.photos[0].fileId, 'telegram_photo_aria');
   assert.ok(sentMessages.some((m) => String(m.payload.text).includes('Profile completed!')));
 });
 
