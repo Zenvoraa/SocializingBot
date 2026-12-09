@@ -49,10 +49,10 @@ async function handleSupportMessage(ctx) {
     if (!ctx.message) return true;
     try {
       if (ctx.message.text) {
-        await ctx.telegram.sendMessage(targetTelegramId, `💬 ${t(targetLanguage, 'support_reply_prefix')}\n\n${escapeHtml(messageText)}`, { parse_mode: 'HTML' });
+        await ctx.telegram.sendMessage(targetTelegramId, `💬 ${t(targetLanguage, 'support_reply_prefix')}\n\n${messageText.slice(0, 3900)}`);
       } else {
+        if (messageText) await ctx.telegram.sendMessage(targetTelegramId, `💬 ${t(targetLanguage, 'support_reply_prefix')}`);
         await ctx.telegram.copyMessage(targetTelegramId, ctx.chat.id, ctx.message.message_id);
-        if (messageText) await ctx.telegram.sendMessage(targetTelegramId, `💬 ${t(targetLanguage, 'support_reply_prefix')}\n\n${escapeHtml(messageText)}`, { parse_mode: 'HTML' });
       }
       ctx.session.awaitingInput = null;
       await ctx.reply(t(ctx, 'support_reply_sent'));
@@ -79,8 +79,6 @@ async function handleSupportMessage(ctx) {
     `🆔 <code>${escapeHtml(String(ctx.from.id))}</code>`,
     `🌐 ${escapeHtml(language)}`,
   ];
-  if (ctx.message.text) details.push('', escapeHtml(messageText));
-
   try {
     await ctx.telegram.sendMessage(env.telegram.mainOwnerId, details.join('\n'), {
       parse_mode: 'HTML',
@@ -88,7 +86,9 @@ async function handleSupportMessage(ctx) {
         Markup.button.callback(`${t(ctx, 'support_reply_button')} · ${String(ctx.from.id)}`, `${SUPPORT_REPLY_PREFIX}${ctx.from.id}:${language}`),
       ]]),
     });
-    if (!ctx.message.text) {
+    if (ctx.message.text) {
+      await ctx.telegram.sendMessage(env.telegram.mainOwnerId, `📨 Message:\n${messageText.slice(0, 3900)}`);
+    } else {
       await ctx.telegram.copyMessage(env.telegram.mainOwnerId, ctx.chat.id, ctx.message.message_id);
     }
     ctx.session.awaitingInput = null;
