@@ -25,12 +25,24 @@ async function registerChannelMembershipHandlers(bot) {
     const action = (parts[1] || 'list').toLowerCase();
     const config = await channelMembershipService.getRequiredChannels();
 
-    if (action === 'enable' || action === 'disable') {
-      if (action === 'enable' && config.channels.length === 0) {
+    if (action === 'enable') {
+      if (config.channels.length === 0) {
         return ctx.reply('Add at least one channel first: /channels add @channel');
       }
-      await persistConfig(ctx, { ...config, enabled: action === 'enable' });
-      return ctx.reply('Mandatory channel membership is now ' + (action === 'enable' ? 'enabled.' : 'disabled.'));
+      try {
+        const verifiedChannels = await Promise.all(
+          config.channels.map((channel) => channelMembershipService.verifyChannel(channel, ctx.telegram))
+        );
+        await persistConfig(ctx, { enabled: true, channels: verifiedChannels });
+        return ctx.reply('Mandatory channel membership is now enabled. Bot administrator access was verified for every channel.');
+      } catch (error) {
+        return ctx.reply('Could not enable mandatory membership: ' + error.message);
+      }
+    }
+
+    if (action === 'disable') {
+      await persistConfig(ctx, { ...config, enabled: false });
+      return ctx.reply('Mandatory channel membership is now disabled.');
     }
 
     if (action === 'add') {
