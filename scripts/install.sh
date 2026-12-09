@@ -468,7 +468,40 @@ mkdir -p "$INSTALL_DIR"
 cd "$INSTALL_DIR"
 
 TMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TMP_DIR"' EXIT
+INSTALL_STAGE="Preparing installation"
+INSTALL_SUMMARY_PRINTED=false
+INSTALL_ERROR_LINE=""
+
+installer_exit_report() {
+  local exit_code=$?
+  trap - EXIT ERR
+  rm -rf "$TMP_DIR"
+
+  if [[ "$exit_code" -ne 0 && "$INSTALL_SUMMARY_PRINTED" != true ]]; then
+    printf '\n'
+    printf '%s\n' '============================================================'
+    printf '                 %s INSTALLATION REPORT\n' "$APP_NAME"
+    printf '%s\n' '============================================================'
+    printf '  Installation Status : FAILED\n'
+    printf '  Failure Stage       : %s\n' "$INSTALL_STAGE"
+    printf '  Exit Code           : %s\n' "$exit_code"
+    if [[ -n "$INSTALL_ERROR_LINE" ]]; then
+      printf '  Script Line         : %s\n' "$INSTALL_ERROR_LINE"
+    fi
+    printf '  Access Mode         : %s\n' "$ACCESS_MODE"
+    printf '  Domain              : %s\n' "\${DOMAIN_NAME:-Not configured}"
+    printf '  Selected Panel Port : %s/tcp\n' "$PANEL_PORT"
+    printf '  Install Directory   : %s\n' "$INSTALL_DIR"
+    printf '%s\n' '  The installer stopped before completing its normal summary.'
+    printf '%s\n' '  Review the error immediately above this report.'
+    printf '%s\n' '============================================================'
+  fi
+
+  exit "$exit_code"
+}
+
+trap 'INSTALL_ERROR_LINE=$LINENO' ERR
+trap installer_exit_report EXIT
 TAG=""
 if [[ "$RELEASE_TAG" != latest ]]; then
   TAG="$RELEASE_TAG"
@@ -483,6 +516,7 @@ if [[ -n "$TAG" ]]; then
 else
   ARCHIVE_URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/heads/main.tar.gz"
 fi
+INSTALL_STAGE="Downloading application release"
 curl -fL "$ARCHIVE_URL" -o "$TMP_DIR/release.tar.gz" || die "Unable to download release archive: $ARCHIVE_URL"
 tar -xzf "$TMP_DIR/release.tar.gz" --strip-components=1 -C "$TMP_DIR"
 
@@ -510,6 +544,10 @@ set_env_value NODE_ENV production
 set_env_value PORT 4000
 set_env_value APP_NAME "$APP_NAME"
 set_env_value PANEL_PORT "$PANEL_PORT"
+if ! grep -Fxq "PANEL_PORT=$PANEL_PORT" .env; then
+  die "The selected panel port ($PANEL_PORT) was not saved correctly in .env."
+fi
+log "Saved panel port: $PANEL_PORT"
 set_env_value ACCESS_MODE "$ACCESS_MODE"
 set_env_value DOMAIN_NAME "$DOMAIN_NAME"
 set_env_value USE_LETSENCRYPT "$USE_LETSENCRYPT"
@@ -664,6 +702,7 @@ for service in mongodb redis backend admin nginx certbot; do
   fi
 done
 
+INSTALL_STAGE="Building and starting Docker services"
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d --build
 record_compose_images
 record_compose_storage
@@ -671,6 +710,7 @@ record_compose_storage
 docker exec nexora-mongodb mongosh --quiet --eval 'try { rs.status().ok } catch (e) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongodb:27017"}]}) }' >/dev/null 2>&1 || true
 
 if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
+  INSTALL_STAGE="Obtaining Let's Encrypt certificate"
   sleep 5
   docker compose -f docker-compose.prod.yml -f docker-compose.override.yml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot --agree-tos --register-unsafely-without-email --no-eff-email -d "$DOMAIN_NAME" || die "Let's Encrypt certificate issuance failed."
   cat > nginx/server.conf <<EOF
@@ -699,6 +739,7 @@ server {
     location / { proxy_pass http://admin:3000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
 }
 EOF
+  INSTALL_STAGE="Restarting Nginx after SSL configuration"
   if ! docker compose -f docker-compose.prod.yml -f docker-compose.override.yml restart nginx; then
     echo "[DatingBot] Nginx restart command failed; retrying with Compose up."
     docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d nginx ||
@@ -706,6 +747,7 @@ EOF
   fi
 fi
 
+INSTALL_STAGE="Creating and enabling systemd service"
 cat > /etc/systemd/system/datingbot.service <<EOF
 [Unit]
 Description=DatingBot Docker Compose Application
@@ -727,6 +769,7 @@ systemctl daemon-reload
 systemctl enable --now datingbot.service
 manifest_set install_state installed
 
+INSTALL_STAGE="Verifying application health"
 for i in {1..30}; do
   if curl -fsS "http://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1 || curl -fkSs "https://127.0.0.1:${PANEL_PORT}/api/v1/health/live" >/dev/null 2>&1; then
     break
@@ -841,6 +884,8 @@ if [[ ! "$PANEL_HTTP_STATUS" =~ ^2[0-9][0-9]$ ]]; then
   INSTALLATION_SERVICES_OK=false
 fi
 
+INSTALL_STAGE="Generating final installation summary"
+INSTALL_SUMMARY_PRINTED=true
 printf '\n'
 printf '%s\n' '============================================================'
 printf '                 %s INSTALLATION SUMMARY\n' "$APP_NAME"
