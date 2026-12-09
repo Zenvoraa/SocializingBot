@@ -109,9 +109,10 @@ test('Localization normalizes Persian and English preferences', () => {
     city: 'Tehran',
     photos: [],
   });
-  profile.photos = [{ fileId: 'forbidden-profile-photo', isPrimary: true }];
+  profile.photos = [{ fileId: 'telegram-profile-photo', isPrimary: true }];
   assert.equal(profile.validateSync(), undefined);
-  assert.deepEqual(profile.photos, []);
+  assert.equal(profile.photos.length, 1);
+  assert.equal(profile.photos[0].fileId, 'telegram-profile-photo');
 });
 
 test('Multi-admin records separate permanent owner from Telegram-linked additional admins', () => {
