@@ -87,11 +87,15 @@ if [[ "$TAG" == latest ]]; then
   RELEASE_METADATA="$TMP_DIR/latest-release.json"
   if curl -fsSL "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" -o "$RELEASE_METADATA" 2>/dev/null; then
     TAG=$(jq -r '.tag_name // empty' "$RELEASE_METADATA" 2>/dev/null || true)
+  else
+    TAG=""
   fi
 fi
-if [[ -n "$TAG" ]]; then
+
+if [[ -n "$TAG" && "$TAG" != latest ]]; then
   ARCHIVE_URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz"
 else
+  TAG=""
   ARCHIVE_URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/heads/main.tar.gz"
 fi
 
