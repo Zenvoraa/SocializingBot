@@ -17,7 +17,7 @@ router.get('/', (_req, res) => {
   res.status(200).json({
     success: true,
     message: 'PulseMatch API v1',
-    version: '1.0.0',
+    version: '1.1.0',
   });
 });
 

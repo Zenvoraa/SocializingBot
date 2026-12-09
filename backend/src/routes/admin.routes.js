@@ -24,6 +24,7 @@ const subscriptionsService = require('../modules/subscriptions/subscriptions.ser
 const giftsService = require('../modules/gifts/gifts.service');
 const referralsService = require('../modules/referrals/referrals.service');
 const moderationService = require('../modules/moderation/moderation.service');
+const channelMembershipService = require('../modules/bot/channelMembership.service');
 
 const router = express.Router();
 
@@ -579,6 +580,54 @@ router.get(
   asyncHandler(async (req, res) => {
     const data = await moderationService.listAuditLogs(req.query);
     res.json({ success: true, data });
+  })
+);
+
+// Required Telegram channel membership
+router.post(
+  '/settings/required-channels/verify',
+  authorizeRoles(...CONFIG_ROLES),
+  validate(Joi.object({
+    chatId: Joi.string().trim().min(3).max(128).required(),
+    joinUrl: Joi.string().trim().allow('').default(''),
+  })),
+  asyncHandler(async (req, res) => {
+    const data = await channelMembershipService.verifyChannel(req.body);
+    res.json({ success: true, data });
+  })
+);
+
+router.put(
+  '/settings/required-channels',
+  authorizeRoles(...CONFIG_ROLES),
+  validate(Joi.object({
+    enabled: Joi.boolean().required(),
+    channels: Joi.array().max(3).items(Joi.object({
+      chatId: Joi.string().trim().min(3).max(128).required(),
+      joinUrl: Joi.string().trim().allow('').default(''),
+    })).required(),
+  }).custom((value, helpers) => {
+    if (value.enabled && value.channels.length === 0) {
+      return helpers.error('any.custom', { message: 'Add at least one channel before enabling mandatory membership.' });
+    }
+    const ids = value.channels.map((channel) => channel.chatId.toLowerCase());
+    if (new Set(ids).size !== ids.length) {
+      return helpers.error('any.custom', { message: 'Duplicate channel IDs are not allowed.' });
+    }
+    return value;
+  })),
+  asyncHandler(async (req, res) => {
+    const channels = req.body.enabled
+      ? await Promise.all(req.body.channels.map((channel) => channelMembershipService.verifyChannel(channel)))
+      : req.body.channels.map((channel) => ({ chatId: String(channel.chatId).trim(), joinUrl: String(channel.joinUrl || '').trim(), title: channel.title || channel.chatId, username: channel.username || null }));
+    const data = await adminService.updateSetting({
+      key: 'required_channel_membership',
+      category: 'bot',
+      description: 'Channels users must join before using bot features',
+      value: { enabled: req.body.enabled, channels },
+      adminId: req.admin.sub,
+    });
+    res.json({ success: true, data: data.value });
   })
 );
 
