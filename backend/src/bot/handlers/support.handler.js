@@ -85,7 +85,7 @@ async function handleSupportMessage(ctx) {
     await ctx.telegram.sendMessage(env.telegram.mainOwnerId, details.join('\n'), {
       parse_mode: 'HTML',
       ...Markup.inlineKeyboard([[
-        Markup.button.callback(`${t('en', 'support_reply_button')} · ${String(ctx.from.id)}`, `${SUPPORT_REPLY_PREFIX}${ctx.from.id}:${language}`),
+        Markup.button.callback(`${t(ctx, 'support_reply_button')} · ${String(ctx.from.id)}`, `${SUPPORT_REPLY_PREFIX}${ctx.from.id}:${language}`),
       ]]),
     });
     if (!ctx.message.text) {
