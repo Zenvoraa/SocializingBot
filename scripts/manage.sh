@@ -126,7 +126,13 @@ restart_services() {
 show_logs() {
   ensure_installed
   cd "$INSTALL_DIR"
-  compose logs --tail=200 -f
+  compose logs --tail=200 -f || {
+    local exit_code=$?
+    if [[ "$exit_code" -eq 130 || "$exit_code" -eq 143 ]]; then
+      return 0
+    fi
+    return "$exit_code"
+  }
 }
 
 backup_project() {
