@@ -18,9 +18,11 @@ async function openConversationView(ctx, conversationId) {
 
   const otherId = conversation.participants.find((id) => String(id) !== String(userId));
   let partnerLabel = 'Member';
+  let partnerPhotoId = null;
   try {
     const pub = await profilesService.getPublicProfile(userId, otherId);
     partnerLabel = `${pub.displayName}, ${pub.age}`;
+    partnerPhotoId = pub.photos?.[0]?.fileId || null;
   } catch {
     // Keep generic label
   }
@@ -40,6 +42,10 @@ async function openConversationView(ctx, conversationId) {
 
   ctx.session.activeConversationId = String(conversationId);
   ctx.session.awaitingInput = 'msg:reply';
+
+  if (partnerPhotoId && typeof ctx.replyWithPhoto === 'function') {
+    await ctx.replyWithPhoto(partnerPhotoId, { caption: `👤 ${partnerLabel}` }).catch(() => {});
+  }
 
   return ctx.reply(
     `💬 <b>Chat with ${escapeHtml(partnerLabel)}</b>\n\n${lines.join('\n')}\n\n` +
