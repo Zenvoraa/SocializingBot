@@ -558,7 +558,7 @@ tar -xzf "$TMP_DIR/release.tar.gz" --strip-components=1 -C "$TMP_DIR"
 
 # Always deploy the archive selected above. Pulling main from an existing .git
 # checkout here would silently override an explicitly requested historical tag.
-find "$TMP_DIR" -mindepth 1 -maxdepth 1 -exec cp -a {} "$INSTALL_DIR"/ \;
+find "$TMP_DIR" -mindepth 1 -maxdepth 1 ! -name "release.tar.gz" ! -name "latest-release.json" -exec cp -a {} "$INSTALL_DIR"/ \;
 if [[ -d "$INSTALL_DIR/scripts" ]]; then
   find "$INSTALL_DIR/scripts" -maxdepth 1 -type f -name '*.sh' -exec chmod 750 {} +
 fi
