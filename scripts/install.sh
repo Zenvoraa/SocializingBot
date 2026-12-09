@@ -543,6 +543,10 @@ else
     TAG=$(jq -r '.tag_name // empty' "$RELEASE_METADATA" 2>/dev/null || true)
   fi
 fi
+if [[ -n "$CLI_RELEASE_TAG" ]]; then
+  # A command-line tag is a one-time selection; future default installs use latest.
+  RELEASE_TAG="latest"
+fi
 if [[ -n "$TAG" ]]; then
   ARCHIVE_URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz"
 else
