@@ -471,6 +471,7 @@ TMP_DIR=$(mktemp -d)
 INSTALL_STAGE="Preparing installation"
 INSTALL_SUMMARY_PRINTED=false
 INSTALL_ERROR_LINE=""
+SSL_SETUP_FAILED=false
 
 installer_exit_report() {
   local exit_code=$?
@@ -489,7 +490,7 @@ installer_exit_report() {
       printf '  Script Line         : %s\n' "$INSTALL_ERROR_LINE"
     fi
     printf '  Access Mode         : %s\n' "$ACCESS_MODE"
-    printf '  Domain              : %s\n' "\${DOMAIN_NAME:-Not configured}"
+    printf '  Domain              : %s\n' "${DOMAIN_NAME:-Not configured}"
     printf '  Selected Panel Port : %s/tcp\n' "$PANEL_PORT"
     printf '  Install Directory   : %s\n' "$INSTALL_DIR"
     printf '%s\n' '  The installer stopped before completing its normal summary.'
@@ -712,8 +713,28 @@ docker exec nexora-mongodb mongosh --quiet --eval 'try { rs.status().ok } catch 
 if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
   INSTALL_STAGE="Obtaining Let's Encrypt certificate"
   sleep 5
-  docker compose -f docker-compose.prod.yml -f docker-compose.override.yml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot --agree-tos --register-unsafely-without-email --no-eff-email -d "$DOMAIN_NAME" </dev/null || die "Let's Encrypt certificate issuance failed."
-  cat > nginx/server.conf <<EOF
+  if ! docker compose -f docker-compose.prod.yml -f docker-compose.override.yml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot --agree-tos --register-unsafely-without-email --no-eff-email -d "$DOMAIN_NAME" </dev/null >"$TMP_DIR/certbot.log" 2>&1; then
+    cat "$TMP_DIR/certbot.log" >&2
+    warn "Let's Encrypt certificate issuance failed. The installer will keep the panel available over HTTP and will not retry certificate issuance."
+    SSL_SETUP_FAILED=true
+    PUBLIC_SCHEME=http
+    set_env_value APP_URL "$PUBLIC_SCHEME://$DOMAIN_NAME:$PANEL_PORT"
+    set_env_value ADMIN_URL "$PUBLIC_SCHEME://$DOMAIN_NAME:$PANEL_PORT"
+    cat > nginx/server.conf <<EOF
+server {
+    listen 80;
+    listen $PANEL_PORT;
+    server_name $DOMAIN_NAME;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location /api/v1/ { proxy_pass http://backend:4000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; }
+    location /telegram/webhook { proxy_pass http://backend:4000/telegram/webhook; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
+    location /uploads/ { proxy_pass http://backend:4000/uploads/; }
+    location /socket.io/ { proxy_pass http://backend:4000/socket.io/; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection "upgrade"; }
+    location / { proxy_pass http://admin:3000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
+}
+EOF
+  else
+    cat > nginx/server.conf <<EOF
 server {
     listen 80;
     server_name $DOMAIN_NAME;
@@ -739,11 +760,12 @@ server {
     location / { proxy_pass http://admin:3000; proxy_set_header Host \$host; proxy_set_header X-Forwarded-Proto \$scheme; }
 }
 EOF
-  INSTALL_STAGE="Restarting Nginx after SSL configuration"
+  fi
+  INSTALL_STAGE="Restarting Nginx after access configuration"
   if ! docker compose -f docker-compose.prod.yml -f docker-compose.override.yml restart nginx; then
     echo "[DatingBot] Nginx restart command failed; retrying with Compose up."
     docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d nginx ||
-      die "Nginx could not be started after certificate configuration."
+      die "Nginx could not be started after access configuration."
   fi
 fi
 
@@ -844,7 +866,7 @@ fi
 PANEL_HOST="\${DOMAIN_NAME:-$PUBLIC_IP}"
 PANEL_URL="$PUBLIC_SCHEME://$PANEL_HOST:$PANEL_PORT"
 
-if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
+if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
   ACCESS_LABEL="Domain + Let's Encrypt HTTPS"
   HTTP_URL="http://$DOMAIN_NAME (redirects to HTTPS)"
   CERT_FILE="$INSTALL_DIR/certbot/conf/live/$DOMAIN_NAME/fullchain.pem"
@@ -860,6 +882,11 @@ fi
 
 CERT_STATUS="NOT CONFIGURED"
 CERT_EXPIRY="N/A"
+if [[ "$SSL_SETUP_FAILED" == true ]]; then
+  CERT_STATUS="PENDING - CERTIFICATE ISSUANCE FAILED"
+  CERT_RENEWAL_STATUS="NOT ACTIVE - retry certificate setup after the rate limit expires"
+  INSTALLATION_SERVICES_OK=false
+fi
 if [[ "$ACCESS_MODE" == ip ]]; then
   CERT_STATUS="SELF-SIGNED"
   CERT_FILE="$INSTALL_DIR/certbot/conf/selfsigned.crt"
@@ -875,7 +902,7 @@ elif [[ "$USE_LETSENCRYPT" == true ]]; then
 fi
 
 PANEL_HTTP_STATUS="UNVERIFIED"
-if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
+if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true && "$SSL_SETUP_FAILED" != true ]]; then
   PANEL_HTTP_STATUS=$(curl -kfsS -o /dev/null -w '%{http_code}' --resolve "$DOMAIN_NAME:$PANEL_PORT:127.0.0.1" "$PANEL_URL/login" 2>/dev/null || printf 'FAILED')
 else
   PANEL_HTTP_STATUS=$(curl -kfsS -o /dev/null -w '%{http_code}' "$PANEL_URL/login" 2>/dev/null || printf 'FAILED')
