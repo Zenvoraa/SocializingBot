@@ -778,6 +778,26 @@ service_summary mongodb
 service_summary redis
 service_summary certbot
 
+SYSTEMD_STATUS="ENABLED AND ACTIVE"
+if ! systemctl is-enabled --quiet datingbot.service; then
+  SYSTEMD_STATUS="NOT ENABLED"
+  INSTALLATION_SERVICES_OK=false
+elif ! systemctl is-active --quiet datingbot.service; then
+  SYSTEMD_STATUS="NOT ACTIVE"
+  INSTALLATION_SERVICES_OK=false
+fi
+
+CERT_RENEWAL_STATUS="NOT APPLICABLE"
+if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
+  if grep -Fq -- "certbot renew --quiet --deploy-hook 'kill -HUP 1'" docker-compose.prod.yml &&
+     grep -Fq 'pid: "service:nginx"' docker-compose.prod.yml; then
+    CERT_RENEWAL_STATUS="AUTOMATIC (12-hour checks; Nginx reload on renewal)"
+  else
+    CERT_RENEWAL_STATUS="NOT VERIFIED"
+    INSTALLATION_SERVICES_OK=false
+  fi
+fi
+
 PANEL_HOST="\${DOMAIN_NAME:-$PUBLIC_IP}"
 PANEL_URL="$PUBLIC_SCHEME://$PANEL_HOST:$PANEL_PORT"
 
@@ -844,6 +864,8 @@ printf '  HTTP Access         : %s\n' "$HTTP_URL"
 printf '  Panel HTTP Status   : %s (/login)\n' "$PANEL_HTTP_STATUS"
 printf '  SSL Certificate     : %s\n' "$CERT_STATUS"
 printf '  SSL Expiration      : %s\n' "$CERT_EXPIRY"
+printf '  SSL Auto-Renewal    : %s\n' "$CERT_RENEWAL_STATUS"
+printf '  Systemd Service     : %s\n' "$SYSTEMD_STATUS"
 printf '\n'
 printf '  Docker Services:\n'
 printf '%s\n' "$SERVICE_STATUS_OUTPUT"
