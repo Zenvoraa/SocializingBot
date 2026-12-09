@@ -45,7 +45,7 @@ const {
   handleReportDescriptionText,
 } = require('./handlers/settings.handler');
 const { escapeHtml, safeAnswerCb } = require('./utils/safeReply');
-const { registerAdminHandlers, handleAdminTextInput, showAdminMenu } = require('./handlers/admin.handler');
+const { registerAdminHandlers, handleAdminTextInput, showAdminMenu, isTelegramAdmin } = require('./handlers/admin.handler');
 const { translateBotText, localizeTelegramMarkup } = require('../i18n/translations');
 const { registerChannelMembershipHandlers } = require('./handlers/channelMembership.handler');
 
@@ -160,15 +160,15 @@ function registerBotHandlers(bot, options = {}) {
     const sendMembershipPrompt = async (result) => {
       if (result.unavailable) {
         return ctx.reply(
-          '⚠️ Channel membership verification is temporarily unavailable. Please contact the bot administrator.'
+          (languageCode === 'fa' ? '⚠️ در حال حاضر امکان بررسی عضویت در کانال‌ها وجود ندارد. لطفاً با مدیر ربات تماس بگیرید.' : '⚠️ Channel membership verification is temporarily unavailable. Please contact the bot administrator.')
         );
       }
       const rows = (result.missingChannels || []).map((channel) => [
         Markup.button.url(`Join ${channel.title || 'required channel'}`, channel.joinUrl),
       ]);
-      rows.push([Markup.button.callback('🔄 I joined — check again', 'required_channels:check')]);
+      rows.push([Markup.button.callback((languageCode === 'fa' ? '🔄 عضو شدم؛ بررسی کن' : '🔄 I joined — check again'), 'required_channels:check')]);
       return ctx.reply(
-        '🔒 To use this bot, first join all required Telegram channels, then tap “I joined — check again”.',
+        (languageCode === 'fa' ? '🔒 برای استفاده از ربات، ابتدا در تمام کانال‌های زیر عضو شوید و سپس دکمه «عضو شدم؛ بررسی کن» را بزنید.' : '🔒 To use this bot, first join all required Telegram channels, then tap “I joined — check again”.'),
         Markup.inlineKeyboard(rows)
       );
     };
@@ -176,7 +176,7 @@ function registerBotHandlers(bot, options = {}) {
     if (ctx.callbackQuery?.data === 'required_channels:check') {
       if (membership.allowed) {
         await safeAnswerCb(ctx, 'Membership verified');
-        await ctx.reply('✅ Membership verified. Send /menu to continue.');
+        await ctx.reply(languageCode === 'fa' ? '✅ عضویت شما تأیید شد. برای ادامه دستور /menu را ارسال کنید.' : '✅ Membership verified. Send /menu to continue.');
       } else {
         await safeAnswerCb(ctx, 'Membership is still required', false);
         await sendMembershipPrompt(membership);
