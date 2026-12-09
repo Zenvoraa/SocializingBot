@@ -23,3 +23,8 @@ jobs:
         run: |
           printf 'APP_NAME=Nexora\nPANEL_PORT=8443\n' > .env
           docker compose -f docker-compose.prod.yml config --quiet
+
+      - name: Verify certificate renewal reload hook
+        run: |
+          grep -Fq 'pid: "service:nginx"' docker-compose.prod.yml
+          grep -Fq "certbot renew --quiet --deploy-hook 'kill -HUP 1'" docker-compose.prod.yml
