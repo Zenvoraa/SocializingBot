@@ -28,3 +28,12 @@ jobs:
         run: |
           grep -Fq 'pid: "service:nginx"' docker-compose.prod.yml
           grep -Fq "certbot renew --quiet --deploy-hook 'kill -HUP 1'" docker-compose.prod.yml
+      - name: Verify installer always reports interrupted installations
+        run: |
+          grep -Fq 'INSTALL_SUMMARY_PRINTED=false' scripts/install.sh
+          grep -Fq 'installer_exit_report()' scripts/install.sh
+          grep -Fq 'Failure Stage' scripts/install.sh
+          grep -Fq 'Selected Panel Port' scripts/install.sh
+          grep -Fq 'The selected panel port' scripts/install.sh
+          grep -Fq 'certonly --webroot' scripts/install.sh
+          grep -Fq 'no-eff-email -d "$DOMAIN_NAME" </dev/null' scripts/install.sh
