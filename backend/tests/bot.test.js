@@ -165,6 +165,44 @@ test('Telegram bot registration wizard gates unverified users and completes onbo
   assert.ok(sentMessages.some((m) => String(m.payload.text).includes('Profile completed!')));
 });
 
+test('Telegram bot registration wizard uses Persian after Persian is selected', async () => {
+  const { bot, sentMessages } = createTestBot();
+  const tgId = 550099;
+  let seq = 1;
+
+  await bot.handleUpdate(buildTextUpdate(seq++, tgId, '/start', {
+    entities: [{ offset: 0, length: 6, type: 'bot_command' }],
+  }));
+  await bot.handleUpdate(buildCallbackUpdate(seq++, tgId, 'lang:fa'));
+  await bot.handleUpdate(buildCallbackUpdate(seq++, tgId, 'reg:accept_terms'));
+
+  let latest = sentMessages.at(-1)?.payload.text || '';
+  assert.match(latest, /سال تولد/);
+  assert.doesNotMatch(latest, /Adult Age Verification|Please enter your/);
+
+  await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'not-a-year'));
+  latest = sentMessages.at(-1)?.payload.text || '';
+  assert.match(latest, /لطفاً سال تولد/);
+
+  await bot.handleUpdate(buildTextUpdate(seq++, tgId, '1995'));
+  latest = sentMessages.at(-1)?.payload.text || '';
+  assert.match(latest, /نام نمایشی/);
+  assert.doesNotMatch(latest, /display name|Step 1/);
+
+  await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'A'));
+  latest = sentMessages.at(-1)?.payload.text || '';
+  assert.match(latest, /نام نمایشی باید/);
+
+  await bot.handleUpdate(buildTextUpdate(seq++, tgId, 'آزاده'));
+  latest = sentMessages.at(-1)?.payload.text || '';
+  assert.match(latest, /جنسیت/);
+  assert.doesNotMatch(latest, /Select your gender/);
+
+  await bot.handleUpdate(buildCallbackUpdate(seq++, tgId, 'reg:gender:female'));
+  latest = sentMessages.at(-1)?.payload.text || '';
+  assert.match(latest, /ترجیح می‌دهید/);
+});
+
 test('Telegram bot flows: wallet, manual payment, VIP, gifts, daily reward, discovery & random chat', async () => {
   const { bot, sentMessages } = createTestBot();
 
