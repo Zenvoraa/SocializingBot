@@ -713,7 +713,7 @@ docker exec nexora-mongodb mongosh --quiet --eval 'try { rs.status().ok } catch 
 if [[ "$ACCESS_MODE" == domain && "$USE_LETSENCRYPT" == true ]]; then
   INSTALL_STAGE="Obtaining Let's Encrypt certificate"
   sleep 5
-  if ! docker compose -f docker-compose.prod.yml -f docker-compose.override.yml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot --agree-tos --register-unsafely-without-email --no-eff-email -d "$DOMAIN_NAME" </dev/null >"$TMP_DIR/certbot.log" 2>&1; then
+  if ! docker compose -f docker-compose.prod.yml -f docker-compose.override.yml run --rm --entrypoint certbot certbot certonly --non-interactive --keep-until-expiring --webroot -w /var/www/certbot --agree-tos --register-unsafely-without-email --no-eff-email -d "$DOMAIN_NAME" >"$TMP_DIR/certbot.log" 2>&1; then
     cat "$TMP_DIR/certbot.log" >&2
     warn "Let's Encrypt certificate issuance failed. The installer will keep the panel available over HTTP and will not retry certificate issuance."
     SSL_SETUP_FAILED=true
