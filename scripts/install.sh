@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 DRY_RUN=false
 CHECK_OWNER_ID=""
+CLI_RELEASE_TAG=""
 if [[ "${1:-}" == "--menu" ]]; then
   if [[ ${EUID:-$(id -u)} -ne 0 ]]; then exec sudo bash "$0" --menu; fi
   if [[ -f /opt/datingbot/scripts/manage.sh ]]; then exec bash /opt/datingbot/scripts/manage.sh; fi
@@ -12,10 +13,14 @@ fi
 for arg in "$@"; do
   if [[ "$arg" == "--dry-run" ]]; then DRY_RUN=true; fi
   if [[ "$arg" == --check-owner-id=* ]]; then CHECK_OWNER_ID=${arg#*=}; fi
+  if [[ "$arg" != --* ]]; then
+    [[ -z "$CLI_RELEASE_TAG" ]] || die "Only one release tag may be provided."
+    CLI_RELEASE_TAG=$arg
+  fi
 done
 
 GITHUB_REPOSITORY="Zenvoraa/SocializingBot"
-RELEASE_TAG_INPUT="${RELEASE_TAG:-}"
+RELEASE_TAG_INPUT="${CLI_RELEASE_TAG:-${RELEASE_TAG:-}}"
 INSTALL_DIR_INPUT="${INSTALL_DIR:-}"
 APP_NAME_INPUT="${APP_NAME:-}"
 ACCESS_MODE_INPUT="${ACCESS_MODE:-}"
@@ -187,6 +192,7 @@ load_env_file "$INSTALL_DIR/.env"
 
 GITHUB_REPOSITORY="Zenvoraa/SocializingBot"
 RELEASE_TAG="${RELEASE_TAG_INPUT:-${RELEASE_TAG:-latest}}"
+[[ "$RELEASE_TAG" == "latest" || "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || die "Invalid release tag. Use a published Git tag such as v1.0.0."
 INSTALL_DIR="${INSTALL_DIR_INPUT:-${INSTALL_DIR:-/opt/datingbot}}"
 APP_NAME="${APP_NAME_INPUT:-${APP_NAME:-${APP_NAME_ENV:-Nexora}}}"
 ACCESS_MODE="${ACCESS_MODE_INPUT:-${ACCESS_MODE:-${ACCESS_MODE_ENV:-ip}}}"
@@ -546,14 +552,9 @@ INSTALL_STAGE="Downloading application release"
 curl -fL "$ARCHIVE_URL" -o "$TMP_DIR/release.tar.gz" || die "Unable to download release archive: $ARCHIVE_URL"
 tar -xzf "$TMP_DIR/release.tar.gz" --strip-components=1 -C "$TMP_DIR"
 
-if [[ -d "$INSTALL_DIR/.git" ]]; then
-  git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git" >/dev/null 2>&1 || true
-  git fetch --prune origin >/dev/null 2>&1 || true
-  git checkout main >/dev/null 2>&1 || git checkout master >/dev/null 2>&1 || true
-  git pull --ff-only || warn "Git working copy differs from remote; preserving existing checkout."
-else
-  find "$TMP_DIR" -mindepth 1 -maxdepth 1 -exec cp -a {} "$INSTALL_DIR"/ \;
-fi
+# Always deploy the archive selected above. Pulling main from an existing .git
+# checkout here would silently override an explicitly requested historical tag.
+find "$TMP_DIR" -mindepth 1 -maxdepth 1 -exec cp -a {} "$INSTALL_DIR"/ \;
 if [[ -d "$INSTALL_DIR/scripts" ]]; then
   find "$INSTALL_DIR/scripts" -maxdepth 1 -type f -name '*.sh' -exec chmod 750 {} +
 fi
