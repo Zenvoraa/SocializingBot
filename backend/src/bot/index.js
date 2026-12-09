@@ -1,10 +1,11 @@
 'use strict';
 
-const { Telegraf } = require('telegraf');
+const { Telegraf, Markup } = require('telegraf');
 const { env } = require('../config/env');
 const { logger } = require('../config/logger');
 const { getRedisClient } = require('../config/redis');
 const usersService = require('../modules/users/users.service');
+const channelMembershipService = require('../modules/bot/channelMembership.service');
 const notificationsService = require('../modules/notifications/notifications.service');
 const { createBotSessionMiddleware } = require('./sessionStore');
 const {
@@ -144,6 +145,49 @@ function registerBotHandlers(bot, options = {}) {
       const originalEditMessageText = ctx.editMessageText.bind(ctx);
       ctx.editMessageText = (text, extra) => originalEditMessageText(translateBotText(languageCode, text), localizeTelegramMarkup(languageCode, extra));
     }
+
+    // Enforce required channel membership before processing user-facing bot features.
+    const isAdmin = await isTelegramAdmin(ctx.from.id);
+    if (isAdmin) return next();
+
+    const membership = await channelMembershipService.checkMembership({
+      telegram: ctx.telegram,
+      telegramId: String(ctx.from.id),
+    });
+    if (!membership.enabled) return next();
+
+    const sendMembershipPrompt = async (result) => {
+      if (result.unavailable) {
+        return ctx.reply(
+          '⚠️ Channel membership verification is temporarily unavailable. Please contact the bot administrator.'
+        );
+      }
+      const rows = (result.missingChannels || []).map((channel) => [
+        Markup.button.url(`Join ${channel.title || 'required channel'}`, channel.joinUrl),
+      ]);
+      rows.push([Markup.button.callback('🔄 I joined — check again', 'required_channels:check')]);
+      return ctx.reply(
+        '🔒 To use this bot, first join all required Telegram channels, then tap “I joined — check again”.',
+        Markup.inlineKeyboard(rows)
+      );
+    };
+
+    if (ctx.callbackQuery?.data === 'required_channels:check') {
+      if (membership.allowed) {
+        await safeAnswerCb(ctx, 'Membership verified');
+        await ctx.reply('✅ Membership verified. Send /menu to continue.');
+      } else {
+        await safeAnswerCb(ctx, 'Membership is still required', false);
+        await sendMembershipPrompt(membership);
+      }
+      return undefined;
+    }
+
+    if (!membership.allowed) {
+      await sendMembershipPrompt(membership);
+      return undefined;
+    }
+
     return next();
   });
 
