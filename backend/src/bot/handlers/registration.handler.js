@@ -22,7 +22,7 @@ async function promptNextRegistrationStep(ctx) {
     ctx.session.awaitingInput = 'reg:consent';
     return ctx.reply(
       `${t(ctx, 'consent_title')}\n\n` +
-      'Before continuing, you must:\n1. Accept our Terms of Service & Privacy Policy.\n2. Confirm that you are at least 18 years old.',
+      t(ctx, 'consent_instructions'),
       {
         parse_mode: 'HTML',
         ...Markup.inlineKeyboard([
@@ -139,7 +139,7 @@ function registerRegistrationHandlers(bot) {
   bot.action('reg:privacy_info', async (ctx) => {
     await safeAnswerCb(ctx);
     return ctx.reply(
-      '🔒 <b>Privacy & Safety</b>\n\n• Only verified adults (18+) can access dating features.\n• Your Telegram username & phone number are never disclosed.\n• Optional profile photos are hosted by Telegram and may be shown to eligible members viewing your profile.\n• You can pause visibility or delete your account in Settings.',
+      t(ctx, 'privacy_summary'),
       { parse_mode: 'HTML', ...Markup.inlineKeyboard([[Markup.button.callback(t(ctx, 'accept_terms'), 'reg:accept_terms')]]) }
     );
   });
@@ -182,7 +182,7 @@ async function handleRegistrationTextOrMedia(ctx) {
   if (step === 'reg:photo') {
     const photos = ctx.message?.photo;
     if (!Array.isArray(photos) || photos.length === 0) {
-      await ctx.reply('Please send a photo or tap “Skip photo” to continue.');
+      await ctx.reply(t(ctx, 'photo_required'));
       return true;
     }
     const largest = photos[photos.length - 1];
@@ -194,21 +194,21 @@ async function handleRegistrationTextOrMedia(ctx) {
     const year = Number.parseInt(text, 10);
     const age = new Date().getFullYear() - year;
     if (!Number.isInteger(year) || age < MIN_ADULT_AGE || age > MAX_ALLOWED_AGE) {
-      await ctx.reply(`❌ Please enter a valid 4-digit birth year confirming age ${MIN_ADULT_AGE}-${MAX_ALLOWED_AGE}.`);
+      await ctx.reply(t(ctx, 'invalid_birth_year', { min: MIN_ADULT_AGE, max: MAX_ALLOWED_AGE }));
       return true;
     }
     const verifiedUser = await usersService.completeAgeVerification({ userId: ctx.state.dbUser._id, verified: true });
     ctx.state.dbUser = verifiedUser;
     ctx.session.regDraft.age = age;
     ctx.session.awaitingInput = null;
-    await ctx.reply('✅ Adult eligibility verified!');
+    await ctx.reply(t(ctx, 'adult_verified'));
     await promptNextRegistrationStep(ctx);
     return true;
   }
 
   if (step === 'reg:display_name') {
     if (text.length < 2 || text.length > 60) {
-      await ctx.reply('❌ Display name must be between 2 and 60 characters.');
+      await ctx.reply(t(ctx, 'invalid_display_name'));
       return true;
     }
     ctx.session.regDraft.displayName = text;
@@ -220,7 +220,7 @@ async function handleRegistrationTextOrMedia(ctx) {
   if (step === 'reg:age') {
     const age = Number.parseInt(text, 10);
     if (!Number.isInteger(age) || age < MIN_ADULT_AGE || age > MAX_ALLOWED_AGE) {
-      await ctx.reply(`❌ Age must be between ${MIN_ADULT_AGE} and ${MAX_ALLOWED_AGE}.`);
+      await ctx.reply(t(ctx, 'invalid_age', { min: MIN_ADULT_AGE, max: MAX_ALLOWED_AGE }));
       return true;
     }
     ctx.session.regDraft.age = age;
@@ -231,7 +231,7 @@ async function handleRegistrationTextOrMedia(ctx) {
 
   if (step === 'reg:city') {
     if (text.length < 2 || text.length > 80) {
-      await ctx.reply('❌ Please enter a valid city name (2–80 characters).');
+      await ctx.reply(t(ctx, 'invalid_city'));
       return true;
     }
     ctx.session.regDraft.city = text;
@@ -242,7 +242,7 @@ async function handleRegistrationTextOrMedia(ctx) {
 
   if (step === 'reg:bio') {
     if (text.length < 10 || text.length > 500) {
-      await ctx.reply('❌ Biography must be between 10 and 500 characters.');
+      await ctx.reply(t(ctx, 'invalid_bio'));
       return true;
     }
     ctx.session.regDraft.bio = text;
@@ -254,7 +254,7 @@ async function handleRegistrationTextOrMedia(ctx) {
   if (step === 'reg:interests') {
     const parsed = text.split(',').map((value) => value.trim()).filter(Boolean).slice(0, 15);
     if (!parsed.length) {
-      await ctx.reply('❌ Please enter at least one interest.');
+      await ctx.reply(t(ctx, 'invalid_interests'));
       return true;
     }
     ctx.session.regDraft.interests = parsed;
@@ -266,13 +266,13 @@ async function handleRegistrationTextOrMedia(ctx) {
   if (step === 'reg:pref_age_range') {
     const match = /^([0-9]{2})\s*[-–]\s*([0-9]{2,3})$/.exec(text);
     if (!match) {
-      await ctx.reply('❌ Please use the format <code>20-35</code>.', { parse_mode: 'HTML' });
+      await ctx.reply(t(ctx, 'invalid_age_range_format'), { parse_mode: 'HTML' });
       return true;
     }
     const minAge = Number.parseInt(match[1], 10);
     const maxAge = Number.parseInt(match[2], 10);
     if (minAge < MIN_ADULT_AGE || maxAge > MAX_ALLOWED_AGE || minAge > maxAge) {
-      await ctx.reply(`❌ Age range must be within ${MIN_ADULT_AGE}-${MAX_ALLOWED_AGE}.`);
+      await ctx.reply(t(ctx, 'invalid_age_range', { min: MIN_ADULT_AGE, max: MAX_ALLOWED_AGE }));
       return true;
     }
 
@@ -281,7 +281,7 @@ async function handleRegistrationTextOrMedia(ctx) {
     draft.preferredAgeMax = maxAge;
     ctx.session.awaitingInput = 'reg:photo';
     await ctx.reply(
-      '📸 <b>Profile photo (optional)</b>\n\nSend one photo to show on your profile. It may be visible to other eligible members who view your profile. Your photo is kept by Telegram; this bot stores only Telegram’s file reference.\n\nIf you do not want to add a photo, tap Skip.',
+      t(ctx, 'photo_prompt'),
       {
         parse_mode: 'HTML',
         ...Markup.inlineKeyboard([[Markup.button.callback('⏭️ Skip photo', 'reg:photo:skip')]]),
