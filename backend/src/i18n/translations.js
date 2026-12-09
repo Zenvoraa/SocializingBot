@@ -319,7 +319,8 @@ function translateBotText(languageCode, text) {
   const language = normalizeLanguage(languageCode);
   if (language !== 'fa') return text;
   let value = String(text || '');
-  for (const [english, persian] of Object.entries(faBotText)) {
+  const entries = Object.entries(faBotText).sort(([a], [b]) => b.length - a.length);
+  for (const [english, persian] of entries) {
     if (value.includes(english)) value = value.replaceAll(english, persian);
   }
   return value;
