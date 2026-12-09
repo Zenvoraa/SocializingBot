@@ -47,6 +47,7 @@ const {
 const { escapeHtml, safeAnswerCb } = require('./utils/safeReply');
 const { registerAdminHandlers, handleAdminTextInput, showAdminMenu } = require('./handlers/admin.handler');
 const { translateBotText, localizeTelegramMarkup } = require('../i18n/translations');
+const { registerChannelMembershipHandlers } = require('./handlers/channelMembership.handler');
 
 function createRequireVerifiedAdult() {
   return async function requireVerifiedAdult(ctx, next) {
@@ -235,6 +236,7 @@ function registerBotHandlers(bot, options = {}) {
   registerRewardsHandlers(bot);
   registerSettingsAndModerationHandlers(bot);
   registerAdminHandlers(bot);
+  registerChannelMembershipHandlers(bot);
 
   // Unified message router for wizard inputs, payments, reports, private chat, and random chat
   bot.on('message', async (ctx) => {
