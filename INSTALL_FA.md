@@ -20,6 +20,16 @@
 curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash
 ```
 
+### نصب نسخه مشخص یا قدیمی‌تر
+
+برای نصب یک نسخه مشخص، تگ آن را بعد از اسکریپت قرار بده:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/scripts/install.sh | sudo bash -s -- v1.0.0
+```
+
+به‌جای `v1.0.0` تگ دقیق نسخه موردنظر در GitHub Releases را وارد کن. اگر تگی مشخص نکنی، آخرین نسخه پایدار نصب می‌شود. این انتخاب فقط برای همان اجرای نصب‌کننده است و اسکریپت `update.sh` همچنان آخرین Release پایدار را به‌روزرسانی می‌کند.
+
 مخزن GitHub ثابت پروژه `Zenvoraa/SocializingBot` است و نیازی به وارد کردن نام مخزن نیست.
 
 نصب‌کننده این موارد را در ترمینال می‌پرسد:
