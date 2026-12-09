@@ -115,6 +115,21 @@ if ! is_safe_install_path "$INSTALL_DIR"; then
   exit 2
 fi
 
+# Remove only management-command symlinks that point to this installation.
+for manager_command in nexora datingbot; do
+  manager_link="/usr/local/bin/$manager_command"
+  if [[ -L "$manager_link" ]]; then
+    manager_target=$(readlink "$manager_link" 2>/dev/null || true)
+    if [[ "$manager_target" == "$INSTALL_DIR/scripts/manage.sh" ]]; then
+      if rm -f -- "$manager_link"; then
+        REMOVED+=("Nexora management command: $manager_link")
+      else
+        FAILED+=("Could not remove management command symlink: $manager_link")
+      fi
+    fi
+  fi
+done
+
 if [[ -f "$MANIFEST_FILE" ]]; then
   IFS='|' read -r -a TRACKED_PACKAGES <<< "$(manifest_get packages_added)"
   IFS='|' read -r -a TRACKED_FIREWALL_RULES <<< "$(manifest_get firewall_rules_created)"
