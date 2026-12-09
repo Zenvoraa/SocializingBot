@@ -164,7 +164,7 @@ function registerBotHandlers(bot, options = {}) {
         );
       }
       const rows = (result.missingChannels || []).map((channel) => [
-        Markup.button.url(`Join ${channel.title || 'required channel'}`, channel.joinUrl),
+        Markup.button.url(languageCode === 'fa' ? `عضویت در ${channel.title || 'کانال موردنیاز'}` : `Join ${channel.title || 'required channel'}`, channel.joinUrl),
       ]);
       rows.push([Markup.button.callback((languageCode === 'fa' ? '🔄 عضو شدم؛ بررسی کن' : '🔄 I joined — check again'), 'required_channels:check')]);
       return ctx.reply(

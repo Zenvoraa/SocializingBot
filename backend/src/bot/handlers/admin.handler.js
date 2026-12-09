@@ -36,6 +36,7 @@ async function showAdminMenu(ctx) {
   const rows = [
     [Markup.button.callback(lang === 'fa' ? '👥 مدیریت کاربران' : '👥 User Management', 'admin:users')],
     [Markup.button.callback(lang === 'fa' ? '⚠️ گزارش‌ها و نظارت' : '⚠️ Reports & Moderation', 'admin:moderation')],
+    [Markup.button.callback(t(lang, 'channels'), 'admin:channels')],
   ];
 
   if (owner) {
