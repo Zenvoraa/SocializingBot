@@ -11,10 +11,6 @@ function isFa(ctx) {
   return getLanguage(ctx) === 'fa';
 }
 
-function message(ctx, key, vars) {
-  return t(ctx, key, vars);
-}
-
 async function persistConfig(ctx, config) {
   const admin = await AdminUser.findOne({ telegramId: String(ctx.from.id), isActive: true }).lean();
   await adminService.updateSetting({
