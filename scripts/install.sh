@@ -14,7 +14,7 @@ for arg in "$@"; do
   if [[ "$arg" == "--dry-run" ]]; then DRY_RUN=true; fi
   if [[ "$arg" == --check-owner-id=* ]]; then CHECK_OWNER_ID=${arg#*=}; fi
   if [[ "$arg" != --* ]]; then
-    [[ -z "$CLI_RELEASE_TAG" ]] || die "Only one release tag may be provided."
+    [[ -z "$CLI_RELEASE_TAG" ]] || { printf "%s\\n" "[Nexora] Only one release tag may be provided." >&2; exit 2; }
     CLI_RELEASE_TAG=$arg
   fi
 done
