@@ -617,7 +617,9 @@ router.put(
     return value;
   })),
   asyncHandler(async (req, res) => {
-    const channels = await Promise.all(req.body.channels.map((channel) => channelMembershipService.verifyChannel(channel)));
+    const channels = req.body.enabled
+      ? await Promise.all(req.body.channels.map((channel) => channelMembershipService.verifyChannel(channel)))
+      : req.body.channels.map((channel) => ({ chatId: String(channel.chatId).trim(), joinUrl: String(channel.joinUrl || '').trim(), title: channel.title || channel.chatId, username: channel.username || null }));
     const data = await adminService.updateSetting({
       key: 'required_channel_membership',
       category: 'bot',
