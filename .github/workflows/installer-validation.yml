@@ -35,3 +35,5 @@ jobs:
           grep -Fq 'Failure Stage' scripts/install.sh
           grep -Fq 'Selected Panel Port' scripts/install.sh
           grep -Fq 'The selected panel port' scripts/install.sh
+          grep -Fq 'certonly --webroot' scripts/install.sh
+          grep -Fq 'no-eff-email -d "$DOMAIN_NAME" </dev/null' scripts/install.sh
