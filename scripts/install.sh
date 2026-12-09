@@ -1012,6 +1012,27 @@ printf '%s\n' '============================================================'
 if [[ "$INSTALLATION_SERVICES_OK" == true ]]; then
   printf '  %s has been installed successfully!\n' "$APP_NAME"
   printf '  Open the Panel URL above to access your admin panel.\n'
+
+  if [[ -x "$INSTALL_DIR/scripts/manage.sh" ]]; then
+    printf '\n'
+    printf '%s\n' '  SERVER MANAGEMENT MENU'
+    printf '%s\n' '  Manage your installation anytime by running:'
+    printf '%s\n' '    nexora'
+    printf '%s\n' '  or:'
+    printf '%s\n' '    datingbot'
+    printf '\n'
+    printf '%s\n' '  From the menu you can:'
+    printf '%s\n' '    - Install or reconfigure the project'
+    printf '%s\n' '    - Update the project'
+    printf '%s\n' '    - Create or restore backups'
+    printf '%s\n' '    - Show admin panel credentials and URL'
+    printf '%s\n' '    - Check service status and application health'
+    printf '%s\n' '    - Start, stop, restart, or view service logs'
+    printf '%s\n' '    - Uninstall the project'
+    printf '\n'
+    printf '%s\n' '  Tip: Run "nexora" whenever you need to manage your server.'
+  fi
+
   exit 0
 fi
 
