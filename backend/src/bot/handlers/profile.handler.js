@@ -193,7 +193,7 @@ async function handleProfileTextOrMedia(ctx) {
     await profilesService.upsertProfile(ctx.state.dbUser._id, {
       photos: [{ fileId: largest.file_id, isPrimary: true }],
     });
-  } else   if (step === 'prof:name') {
+  } else if (step === 'prof:name') {
     await profilesService.upsertProfile(ctx.state.dbUser._id, {
       ...basePayload,
       displayName: text,
