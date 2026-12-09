@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 INSTALL_DIR="${INSTALL_DIR:-/opt/datingbot}"
 GITHUB_REPOSITORY="Zenvoraa/SocializingBot"
-COMPOSE_FILES=(-f docker-compose.prod.yml -f docker-compose.override.yml)
+COMPOSE_FILES=(-f "$INSTALL_DIR/docker-compose.prod.yml" -f "$INSTALL_DIR/docker-compose.override.yml")
 
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   if command -v sudo >/dev/null 2>&1; then
