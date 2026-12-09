@@ -57,6 +57,7 @@ async function showOwnProfile(ctx) {
 function registerProfileHandlers(bot) {
   bot.action('menu:profile', async (ctx) => {
     await safeAnswerCb(ctx);
+    ctx.session.awaitingInput = null;
     return showOwnProfile(ctx);
   });
 
