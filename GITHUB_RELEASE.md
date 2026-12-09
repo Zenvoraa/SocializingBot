@@ -41,7 +41,7 @@ Do not run GitHub commands that publish the repository or push commits unless ex
 
 ## Version history for the channel-membership feature
 
-- **v1.0.0** — baseline release from the commit immediately before the required-channel feature. This version does not include mandatory channel membership.
+- **v1.0.0** — baseline release from commit f6afa7bfbbfd72d39dc60a5d01ebada636727ec1, immediately before the required-channel feature. This version does not include mandatory channel membership.
 - **v1.1.0** — includes mandatory membership in up to three Telegram channels, admin-panel controls, Telegram admin commands, bot administrator-permission checks, and membership re-check buttons.
 
-For this repository, create the `v1.0.0` release from the pre-feature commit, then create `v1.1.0` from the merged feature commit. GitHub automatically provides source ZIP and TAR.GZ archives for each published tag.
+For this repository, create the `v1.0.0` release from commit f6afa7bfbbfd72d39dc60a5d01ebada636727ec1, then create `v1.1.0` from the merged feature commit. GitHub automatically provides source ZIP and TAR.GZ archives for each published tag.
