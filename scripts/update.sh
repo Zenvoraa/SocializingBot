@@ -113,6 +113,28 @@ find "$TMP_DIR" -mindepth 1 -maxdepth 1 -exec cp -a {} "$INSTALL_DIR"/ \;
 if [[ -d "$INSTALL_DIR/scripts" ]]; then
   find "$INSTALL_DIR/scripts" -maxdepth 1 -type f -name '*.sh' -exec chmod 750 {} +
 fi
+
+# Register global management commands after updating an existing installation.
+for manager_command in nexora datingbot; do
+  manager_link="/usr/local/bin/$manager_command"
+  manager_target="$INSTALL_DIR/scripts/manage.sh"
+  if [[ -f "$manager_target" ]]; then
+    if [[ -L "$manager_link" ]]; then
+      current_target=$(readlink "$manager_link" 2>/dev/null || true)
+      if [[ "$current_target" == "$manager_target" ]]; then
+        ln -sfn "$manager_target" "$manager_link"
+      else
+        log "Preserving existing $manager_link because it points to another target."
+      fi
+    elif [[ -e "$manager_link" ]]; then
+      log "Preserving existing $manager_link because it is not a symbolic link."
+    else
+      ln -s "$manager_target" "$manager_link"
+      log "Registered management command: $manager_command"
+    fi
+  fi
+done
+
 cp "$BACKUP_DIR/.env" "$INSTALL_DIR/.env"
 chmod 600 "$INSTALL_DIR/.env"
 if [[ -f "$BACKUP_DIR/docker-compose.override.yml" ]]; then
