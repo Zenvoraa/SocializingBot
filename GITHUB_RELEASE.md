@@ -19,9 +19,9 @@ git status
 git add -A
 git diff --cached --stat
 git commit -m "Prepare public release"
-git tag -a v1.0.0 -m "DatingBot v1.0.0"
+git tag -a v1.1.0 -m "Nexora v1.1.0 - Required Telegram Channel Membership"
 git push origin main
-git push origin v1.0.0
+git push origin v1.1.0
 ```
 
 Raw installer URL after publication:
@@ -37,3 +37,11 @@ curl -fsSL https://raw.githubusercontent.com/Zenvoraa/SocializingBot/main/script
 ```
 
 Do not run GitHub commands that publish the repository or push commits unless explicitly authorized.
+
+
+## Version history for the channel-membership feature
+
+- **v1.0.0** — baseline release from the commit immediately before the required-channel feature. This version does not include mandatory channel membership.
+- **v1.1.0** — includes mandatory membership in up to three Telegram channels, admin-panel controls, Telegram admin commands, bot administrator-permission checks, and membership re-check buttons.
+
+For this repository, create the `v1.0.0` release from the pre-feature commit, then create `v1.1.0` from the merged feature commit. GitHub automatically provides source ZIP and TAR.GZ archives for each published tag.
